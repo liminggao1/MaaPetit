@@ -3,7 +3,7 @@
 !include "LogicLib.nsh"
 !include "FileFunc.nsh"
 
-Name "MaaPetit"
+Name "mymaa"
 OutFile "${OUTPUT_FILE}"
 InstallDir "$LOCALAPPDATA\Programs\MaaPetit"
 InstallDirRegKey HKCU "Software\MaaPetit" "InstallDir"
@@ -38,8 +38,8 @@ SetCompressor /SOLID lzma
 !insertmacro MUI_LANGUAGE "SimpChinese"
 !insertmacro MUI_LANGUAGE "English"
 
-LangString Core ${LANG_SIMPCHINESE} "MaaPetit 程序文件（必需）"
-LangString Core ${LANG_ENGLISH} "MaaPetit application (required)"
+LangString Core ${LANG_SIMPCHINESE} "mymaa 程序文件（必需）"
+LangString Core ${LANG_ENGLISH} "mymaa application (required)"
 LangString StartMenu ${LANG_SIMPCHINESE} "开始菜单快捷方式"
 LangString StartMenu ${LANG_ENGLISH} "Start menu shortcut"
 LangString Desktop ${LANG_SIMPCHINESE} "桌面快捷方式"
@@ -649,7 +649,7 @@ core_files_ready:
   SetOutPath "$INSTDIR"
   WriteUninstaller "$INSTDIR\Uninstall.exe"
   WriteRegStr HKCU "Software\MaaPetit" "InstallDir" "$INSTDIR"
-  WriteRegStr HKCU "${UNINSTALL_KEY}" "DisplayName" "MaaPetit"
+  WriteRegStr HKCU "${UNINSTALL_KEY}" "DisplayName" "mymaa"
   WriteRegStr HKCU "${UNINSTALL_KEY}" "DisplayVersion" "${APP_VERSION}"
   WriteRegStr HKCU "${UNINSTALL_KEY}" "Publisher" "MaaPetit contributors"
   WriteRegStr HKCU "${UNINSTALL_KEY}" "DisplayIcon" "$INSTDIR\mymaa.exe"
@@ -661,11 +661,14 @@ core_files_ready:
   WriteRegDWORD HKCU "${UNINSTALL_KEY}" "NoRepair" 1
 SectionEnd
 Section "$(StartMenu)" SEC_START
-  CreateDirectory "$SMPROGRAMS\MaaPetit"
-  CreateShortcut "$SMPROGRAMS\MaaPetit\MaaPetit.lnk" "$INSTDIR\mymaa.exe"
+  Delete "$SMPROGRAMS\MaaPetit\MaaPetit.lnk"
+  RMDir "$SMPROGRAMS\MaaPetit"
+  CreateDirectory "$SMPROGRAMS\mymaa"
+  CreateShortcut "$SMPROGRAMS\mymaa\mymaa.lnk" "$INSTDIR\mymaa.exe"
 SectionEnd
 Section /o "$(Desktop)" SEC_DESKTOP
-  CreateShortcut "$DESKTOP\MaaPetit.lnk" "$INSTDIR\mymaa.exe"
+  Delete "$DESKTOP\MaaPetit.lnk"
+  CreateShortcut "$DESKTOP\mymaa.lnk" "$INSTDIR\mymaa.exe"
 SectionEnd
 
 Function un.CleanLegacyRunKeys
@@ -818,6 +821,9 @@ Section "Uninstall"
   ${EndIf}
   ; 6. Delete only the installed runtime manifest, not arbitrary user files.
   !include "${UNINSTALL_FILES}"
+  Delete "$SMPROGRAMS\mymaa\mymaa.lnk"
+  RMDir "$SMPROGRAMS\mymaa"
+  Delete "$DESKTOP\mymaa.lnk"
   Delete "$SMPROGRAMS\MaaPetit\MaaPetit.lnk"
   RMDir "$SMPROGRAMS\MaaPetit"
   Delete "$DESKTOP\MaaPetit.lnk"
