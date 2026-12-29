@@ -14,9 +14,9 @@ import maapetit.mcp.task_schema as task_schema
 from .shared import ToolError, read_json
 
 
-LINUX_APP_NAMES = {"maapetit", "mxu"}
+LINUX_APP_NAMES = {"maapetit", "mymaa"}
 def _linux_running(proc_root=Path("/proc")):
-    """Inspect /proc on Linux for MaaPetit/mxu processes. Fail-closed on error."""
+    """Inspect /proc on Linux for MaaPetit/mymaa processes. Fail-closed on error."""
     try:
         entries = list(proc_root.iterdir())
     except OSError:
@@ -80,7 +80,7 @@ def running():
             # tasklist can use the Windows code page even in Python's UTF-8 mode.
             # Only the ASCII image name is needed, so keep the output as bytes.
             res = subprocess.run(
-                ["tasklist", "/FI", "IMAGENAME eq MaaPetit.exe", "/NH"],
+                ["tasklist", "/FI", "IMAGENAME eq mymaa.exe", "/NH"],
                 capture_output=True, timeout=10,
                 creationflags=subprocess.CREATE_NO_WINDOW,
             )
@@ -88,7 +88,7 @@ def running():
             return True
         if res.returncode != 0 or not res.stdout:
             return True
-        return b"maapetit.exe" in res.stdout.lower()
+        return b"mymaa.exe" in res.stdout.lower()
     if sys.platform.startswith("linux"):
         return _linux_running()
     if sys.platform == "darwin":

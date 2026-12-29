@@ -232,8 +232,8 @@ def _validate_strict_manifest(
     for req_dir in ("tasks/", "options/", "resource/pipeline/"):
         if not any(rel.startswith(req_dir) for rel in tier1):
             missing_reasons.append(f"no files found under '{req_dir}'")
-    if platform.startswith("windows") and "MaaPetit.exe" not in tier2:
-        missing_reasons.append("missing required Windows executable 'MaaPetit.exe' in tier2")
+    if platform.startswith("windows") and "mymaa.exe" not in tier2:
+        missing_reasons.append("missing required Windows executable 'mymaa.exe' in tier2")
     elif platform.startswith("linux") and "MaaPetit" not in tier2:
         missing_reasons.append("missing required Linux executable 'MaaPetit' in tier2")
     # Note: on macOS, Contents/MacOS/MaaPetit sits outside Contents/Resources/runtime

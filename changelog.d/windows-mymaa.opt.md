@@ -1,0 +1,1 @@
+- Windows 桌面端进程改名为 `mymaa.exe`，无头服务进程改名为 `mymaad.exe`。

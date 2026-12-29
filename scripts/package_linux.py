@@ -334,7 +334,7 @@ def package_linux(
         daemon_dst = stage / "maapetitd"
         shutil.copy2(executable, binary_dst)
         os.chmod(binary_dst, 0o755)
-        shutil.copy2(executable.with_name("maapetitd"), daemon_dst)
+        shutil.copy2(executable.with_name("mymaad"), daemon_dst)
         os.chmod(daemon_dst, 0o755)
         # Keep Cargo's debug info for diagnostics. Hash only the final packaged copies.
         subprocess.run([strip, "--strip-debug", binary_dst, daemon_dst], check=True)
@@ -391,7 +391,7 @@ def main() -> None:
     prep.add_argument("--clean", action="store_true", help="Replace an existing directory under .build/ or artifacts/")
 
     pkg = sub.add_parser("package", help="Package a built Linux binary into a portable tar.gz")
-    pkg.add_argument("--executable", type=Path, default=ROOT / "client/src-tauri/target/release/mxu")
+    pkg.add_argument("--executable", type=Path, default=ROOT / "client/src-tauri/target/release/mymaa")
     pkg.add_argument("--python-home", type=Path, default=None)
     pkg.add_argument("--output-dir", type=Path, default=ROOT / "artifacts")
 

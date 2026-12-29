@@ -22,7 +22,7 @@ class InstallerPackagingTests(unittest.TestCase):
     def stage(self, root):
         stage = root / "stage"
         stage.mkdir()
-        for name, content in {"MaaPetit.exe": b"MZ-runtime", "interface.json": b'{"version":"0.2.2"}',
+        for name, content in {"mymaa.exe": b"MZ-runtime", "interface.json": b'{"version":"0.2.2"}',
                               "python/python.exe": b"runtime", "python/module.py": b"pass", "python/__pycache__/bad.pyc": b"bad",
                               "debug/old.log": b"bad", "cache/image.png": b"bad", "config/user.json": b"bad",
                               "logs/old.log": b"bad", "debug_exports/bundle.zip": b"bad", "screenshots/shot.png": b"bad",
@@ -110,11 +110,11 @@ class InstallerPackagingTests(unittest.TestCase):
                 definitions = dict(arg[2:].split("=", 1) for arg in command if arg.startswith("/D"))
                 install = Path(definitions["INSTALL_FILES"]).read_text(encoding="utf-8-sig")
                 uninstall = Path(definitions["UNINSTALL_FILES"]).read_text(encoding="utf-8-sig")
-                self.assertIn('File "/oname=MaaPetit.exe"', install)
+                self.assertIn('File "/oname=mymaa.exe"', install)
                 self.assertNotIn('$INSTDIR\\.', install)
                 self.assertTrue(install.startswith('SetOutPath "$INSTDIR"\nIfErrors upgrade_rollback_abort\nFile '))
                 root_block = install.split('SetOutPath "$INSTDIR\\ai"')[0]
-                self.assertIn('File "/oname=MaaPetit.exe"', root_block)
+                self.assertIn('File "/oname=mymaa.exe"', root_block)
                 self.assertIn('File "/oname=interface.json"', root_block)
                 self.assertEqual(install.count('SetOutPath "$INSTDIR"'), 1)
                 self.assertEqual(install.count('SetOutPath "$INSTDIR\\ai"'), 1)
@@ -126,7 +126,7 @@ class InstallerPackagingTests(unittest.TestCase):
                 self.assertNotIn('RMDir /r', uninstall)
                 stash = Path(definitions["STASH_MANAGED_ENTRIES"]).read_text(encoding="utf-8-sig")
                 restore = Path(definitions["RESTORE_MANAGED_ENTRIES"]).read_text(encoding="utf-8-sig")
-                expected_entries = ("ai", "python", "MaaPetit.exe", "interface.json")
+                expected_entries = ("ai", "python", "interface.json", "mymaa.exe")
                 self.assertEqual(
                     stash.strip(),
                     "\n".join(f'Push "{name}"\nCall StashManagedEntry' for name in expected_entries),
@@ -178,7 +178,7 @@ class InstallerPackagingTests(unittest.TestCase):
             with self.subTest(collision=label), tempfile.TemporaryDirectory() as temp:
                 root = Path(temp).resolve()
                 stage = self.stage(root)
-                fake_files = [stage / "MaaPetit.exe", stage / "interface.json"] + [stage / rel for rel in extra_rels]
+                fake_files = [stage / "mymaa.exe", stage / "interface.json"] + [stage / rel for rel in extra_rels]
                 output = root / "artifacts/setup.exe"
                 with mock.patch.object(release, "staged_release_files", return_value=fake_files):
                     with self.assertRaisesRegex(ValueError, "Case-insensitive collision"):
@@ -242,14 +242,16 @@ class InstallerPackagingTests(unittest.TestCase):
                     p = stage / rel
                     p.parent.mkdir(parents=True, exist_ok=True)
                     p.write_bytes(data)
-                executable = root / 'mxu.exe'
+                executable = root / 'mymaa.exe'
                 executable.write_bytes(b'MZ-fixture-client')
-                (root / 'maapetitd.exe').write_bytes(b'MZ-fixture-daemon')
+                (root / 'mymaad.exe').write_bytes(b'MZ-fixture-daemon')
                 (root / "interface.json").write_text('{"version":"0.2.2"}')
                 source = root / "source.py"
                 source.write_text('pass')
 
                 def installer(_stage, _version, output, **_kwargs):
+                    self.assertEqual((_stage / "mymaa.exe").read_bytes(), b"MZ-fixture-client")
+                    self.assertEqual((_stage / "mymaad.exe").read_bytes(), b"MZ-fixture-daemon")
                     output.write_bytes(b"MZ-mocked")
                     return output
                 with mock.patch.object(release, "ROOT", root), mock.patch.object(release, "find_makensis", return_value=compiler), \
@@ -269,7 +271,7 @@ class InstallerPackagingTests(unittest.TestCase):
             root = Path(temp)
             stage = root / "stage"
             stage.mkdir()
-            (stage / "MaaPetit.exe").write_bytes(b"MZ-fixture")
+            (stage / "mymaa.exe").write_bytes(b"MZ-fixture")
             (stage / "interface.json").write_text('{"version":"0.2.2"}', encoding="utf-8")
             (stage / "python").mkdir()
             (stage / "python" / "python.exe").write_bytes(b"MZ-python-fixture")
@@ -667,7 +669,7 @@ class InstallerPackagingTests(unittest.TestCase):
                     '  FileOpen $R9 "$EXEDIR\\runkeys.txt" w',
                     '  ; Case 1a: quoted path with spaces & --autostart (tested sequentially; Registry names are case-insensitive)',
                     '  StrCpy $R6 "C:\\Program Files\\MaaPetit Test"',
-                    f'  WriteRegStr HKCU "{test_key}" "mxu" \'$\\"c:\\program files\\maapetit test\\MaaPetit.exe$\\" --autostart\'',
+                    f'  WriteRegStr HKCU "{test_key}" "mxu" \'$\\"c:\\program files\\maapetit test\\mymaa.exe$\\" --autostart\'',
                     '  Call un.CleanLegacyRunKeys',
                     '  ClearErrors',
                     f'  ReadRegStr $0 HKCU "{test_key}" "mxu"',
@@ -677,7 +679,7 @@ class InstallerPackagingTests(unittest.TestCase):
                     '    FileWrite $R9 "case1_quoted:KEPT$\\r$\\n"',
                     '  ${EndIf}',
                     '  ; Case 1b: unquoted path with spaces & --autostart',
-                    f'  WriteRegStr HKCU "{test_key}" "MXU" \'C:\\Program Files\\MaaPetit Test\\MaaPetit.exe --autostart\'',
+                    f'  WriteRegStr HKCU "{test_key}" "MXU" \'C:\\Program Files\\MaaPetit Test\\mymaa.exe --autostart\'',
                     '  Call un.CleanLegacyRunKeys',
                     '  ClearErrors',
                     f'  ReadRegStr $0 HKCU "{test_key}" "MXU"',
@@ -686,9 +688,9 @@ class InstallerPackagingTests(unittest.TestCase):
                     '  ${Else}',
                     '    FileWrite $R9 "case1_unquoted:KEPT$\\r$\\n"',
                     '  ${EndIf}',
-                    '  ; Case 2a: quoted prefix collision must NOT delete C:\\MaaPetit2\\MaaPetit.exe',
+                    '  ; Case 2a: quoted prefix collision must NOT delete C:\\MaaPetit2\\mymaa.exe',
                     '  StrCpy $R6 "C:\\MaaPetit"',
-                    f'  WriteRegStr HKCU "{test_key}" "mxu" \'$\\"C:\\MaaPetit2\\MaaPetit.exe$\\" --autostart\'',
+                    f'  WriteRegStr HKCU "{test_key}" "mxu" \'$\\"C:\\MaaPetit2\\mymaa.exe$\\" --autostart\'',
                     '  Call un.CleanLegacyRunKeys',
                     '  ClearErrors',
                     f'  ReadRegStr $0 HKCU "{test_key}" "mxu"',
@@ -698,8 +700,8 @@ class InstallerPackagingTests(unittest.TestCase):
                     '    FileWrite $R9 "case2_quoted:KEPT$\\r$\\n"',
                     '  ${EndIf}',
                     f'  DeleteRegValue HKCU "{test_key}" "mxu"',
-                    '  ; Case 2b: unquoted prefix collision must NOT delete C:\\MaaPetit2\\MaaPetit.exe',
-                    f'  WriteRegStr HKCU "{test_key}" "MXU" \'C:\\MaaPetit2\\MaaPetit.exe --autostart\'',
+                    '  ; Case 2b: unquoted prefix collision must NOT delete C:\\MaaPetit2\\mymaa.exe',
+                    f'  WriteRegStr HKCU "{test_key}" "MXU" \'C:\\MaaPetit2\\mymaa.exe --autostart\'',
                     '  Call un.CleanLegacyRunKeys',
                     '  ClearErrors',
                     f'  ReadRegStr $0 HKCU "{test_key}" "MXU"',
@@ -710,7 +712,7 @@ class InstallerPackagingTests(unittest.TestCase):
                     '  ${EndIf}',
                     f'  DeleteRegValue HKCU "{test_key}" "MXU"',
                     '  ; Case 3: empty quotes "" must not match or delete',
-                    f'  WriteRegStr HKCU "{test_key}" "mxu" \'$\\"$\\" C:\\MaaPetit\\MaaPetit.exe\'',
+                    f'  WriteRegStr HKCU "{test_key}" "mxu" \'$\\"$\\" C:\\MaaPetit\\mymaa.exe\'',
                     '  Call un.CleanLegacyRunKeys',
                     '  ClearErrors',
                     f'  ReadRegStr $0 HKCU "{test_key}" "mxu"',
@@ -794,7 +796,7 @@ class InstallerPackagingTests(unittest.TestCase):
             root = Path(temp).resolve()
             stage_v2 = root / "stage-v2"
             write_tree(stage_v2, {
-                "MaaPetit.exe": b"MZ-v2",
+                "mymaa.exe": b"MZ-v2",
                 "interface.json": b'{"version":"0.2.6-beta.9"}',
                 "python/keep.py": b"v2",
                 "resource/new.png": b"png-v2",
@@ -808,7 +810,7 @@ class InstallerPackagingTests(unittest.TestCase):
             write_tree(target_fresh, {"unrelated_note.txt": b"keep-fresh"})
             res = subprocess.run(f'"{v2_ok}" /S /D={target_fresh}', cwd=root, timeout=30)
             self.assertEqual(res.returncode, 0)
-            self.assertEqual((target_fresh / "MaaPetit.exe").read_bytes(), b"MZ-v2")
+            self.assertEqual((target_fresh / "mymaa.exe").read_bytes(), b"MZ-v2")
             self.assertEqual((target_fresh / "tasks/main.json").read_bytes(), b'{"v":2}')
             self.assertEqual((target_fresh / "unrelated_note.txt").read_bytes(), b"keep-fresh")
             self.assertEqual(list(target_fresh.glob(".maapetit-upgrade-old*")), [])
@@ -816,7 +818,7 @@ class InstallerPackagingTests(unittest.TestCase):
             # 1. Successful v1 -> v2 upgrade cleans stale files & leftover stash while preserving all user data.
             target_ok = root / "install-ok"
             v1_files = {
-                "MaaPetit.exe": b"MZ-v1",
+                "mymaa.exe": b"MZ-v1",
                 "interface.json": b'{"version":"0.2.6-beta.8"}',
                 "python/keep.py": b"v1",
                 "python/stale_deleted.py": b"must-be-removed",
@@ -832,7 +834,7 @@ class InstallerPackagingTests(unittest.TestCase):
             self.assertEqual(res.returncode, 0)
             self.assertFalse((target_ok / "python/stale_deleted.py").exists())
             self.assertFalse((target_ok / "resource/old.png").exists())
-            self.assertEqual((target_ok / "MaaPetit.exe").read_bytes(), b"MZ-v2")
+            self.assertEqual((target_ok / "mymaa.exe").read_bytes(), b"MZ-v2")
             self.assertEqual((target_ok / "python/keep.py").read_bytes(), b"v2")
             self.assertEqual((target_ok / "resource/new.png").read_bytes(), b"png-v2")
             self.assertEqual((target_ok / "unrelated_note.txt").read_bytes(), b"keep-me")
@@ -843,7 +845,7 @@ class InstallerPackagingTests(unittest.TestCase):
             # 2. Install-phase error rolls back cleanly even after SetOutPath enters the last managed dir (tasks).
             target_fail = root / "install-fail"
             write_tree(target_fail, {
-                "MaaPetit.exe": b"MZ-v1",
+                "mymaa.exe": b"MZ-v1",
                 "interface.json": b'{"version":"0.2.6-beta.8"}',
                 "python/keep.py": b"v1",
                 "tasks/main.json": b'{"v":1}',
@@ -851,7 +853,7 @@ class InstallerPackagingTests(unittest.TestCase):
             })
             res = subprocess.run(f'"{v2_fail}" /S /D={target_fail}', cwd=root, timeout=30)
             self.assertNotEqual(res.returncode, 0)
-            self.assertEqual((target_fail / "MaaPetit.exe").read_bytes(), b"MZ-v1")
+            self.assertEqual((target_fail / "mymaa.exe").read_bytes(), b"MZ-v1")
             self.assertEqual((target_fail / "python/keep.py").read_bytes(), b"v1")
             self.assertEqual((target_fail / "tasks/main.json").read_bytes(), b'{"v":1}')
             self.assertFalse((target_fail / "resource").exists(), "Partial new managed dir must be removed on rollback")
@@ -861,7 +863,7 @@ class InstallerPackagingTests(unittest.TestCase):
             # 3. Stash-phase lock on one managed directory rolls back previously stashed entries cleanly.
             target_locked = root / "install-locked"
             write_tree(target_locked, {
-                "MaaPetit.exe": b"MZ-v1",
+                "mymaa.exe": b"MZ-v1",
                 "interface.json": b'{"version":"0.2.6-beta.8"}',
                 "python/keep.py": b"v1",
                 "tasks/main.json": b'{"v":1}',
@@ -869,7 +871,7 @@ class InstallerPackagingTests(unittest.TestCase):
             with (target_locked / "tasks/main.json").open("rb"):
                 res = subprocess.run(f'"{v2_ok}" /S /D={target_locked}', cwd=root, timeout=30)
             self.assertNotEqual(res.returncode, 0)
-            self.assertEqual((target_locked / "MaaPetit.exe").read_bytes(), b"MZ-v1")
+            self.assertEqual((target_locked / "mymaa.exe").read_bytes(), b"MZ-v1")
             self.assertEqual((target_locked / "python/keep.py").read_bytes(), b"v1")
             self.assertEqual((target_locked / "tasks/main.json").read_bytes(), b'{"v":1}')
             self.assertEqual(list(target_locked.glob(".maapetit-upgrade-old*")), [])
@@ -879,7 +881,7 @@ class InstallerPackagingTests(unittest.TestCase):
             root = Path(temp)
             archive = root / "portable.zip"
             with zipfile.ZipFile(archive, 'w') as z:
-                z.writestr('MaaPetit/MaaPetit.exe', b'MZ')
+                z.writestr('MaaPetit/mymaa.exe', b'MZ')
                 z.writestr('MaaPetit/interface.json', '{"version":"0.2.2"}')
             with mock.patch.object(release, 'build_installer', return_value=root / 'setup.exe') as build:
                 release.installer_from_input(archive)

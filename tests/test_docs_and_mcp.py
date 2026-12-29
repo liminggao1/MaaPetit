@@ -1077,10 +1077,10 @@ class McpProcessAndDeveloperGuardTests(unittest.TestCase):
 
         with tempfile.TemporaryDirectory() as tmp:
             proc = Path(tmp)
-            # Dev binary mxu via cmdline
+            # Dev binary mymaa via cmdline
             (proc / "2002").mkdir()
             (proc / "2002" / "comm").write_text("other\n", encoding="utf-8")
-            (proc / "2002" / "cmdline").write_bytes(b"/tmp/target/debug/mxu\x00--dev\x00")
+            (proc / "2002" / "cmdline").write_bytes(b"/tmp/target/debug/mymaa\x00--dev\x00")
             self.assertTrue(mcp_server._linux_running(proc))
 
         # Vanished PID (missing comm/cmdline) is treated as exited, not running
@@ -1133,7 +1133,7 @@ class McpProcessAndDeveloperGuardTests(unittest.TestCase):
             self.assertFalse(mcp_server.running())
             self.assertFalse(run.call_args.kwargs.get("text"))
 
-            run.return_value.stdout = b"MaaPetit.exe             1234 Console    1    80,000 K\r\n"
+            run.return_value.stdout = b"mymaa.exe             1234 Console    1    80,000 K\r\n"
             self.assertTrue(mcp_server.running())
 
             run.return_value.stdout = b""

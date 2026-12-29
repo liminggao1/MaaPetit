@@ -98,7 +98,7 @@ jobs:
           pnpm --dir client install --frozen-lockfile
           pnpm --dir client run build:app
           cargo build --manifest-path client/src-tauri/Cargo.toml --release --locked -p maapetit-daemon
-          ls -lh client/src-tauri/target/release/mxu
+          ls -lh client/src-tauri/target/release/mymaa
 
       - name: Package and verify portable Linux tar.gz
         env:

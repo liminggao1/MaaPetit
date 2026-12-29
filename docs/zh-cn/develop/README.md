@@ -47,7 +47,7 @@ MaaPetit/
 按你要处理的具体工作选择对应文档：
 
 - **理清进程边界、HDR 截图管线、Web 远程服务与隐私脱敏规则**：先读 [系统架构](architecture.md)。
-- **在本地搭环境、编译前端或热更新根目录 `MaaPetit.exe`**：阅读 [本地构建与打包](build.md)。
+- **在本地搭环境、编译前端或热更新根目录 `mymaa.exe`**：阅读 [本地构建与打包](build.md)。
 - **新增自动化任务、编写 Python 自定义动作、调用寻路或 ONNX 模型**：阅读 [Agent 扩展开发](custom-agent.md)，并配合查阅 [Interface 与任务配置](../protocol/interface-schema.md) 及 [Pipeline 与模型约定](../protocol/pipeline-schema.md)。
 - **让任务听游戏声音（录制、识别或对齐音频）**：阅读 [游戏音频采集](game-audio.md)。
 - **增加提醒或接入渠道**时，先读[通知系统架构](notification-architecture.md)。核对命令、分段回执和投递历史时，参阅[外部通知投递 IPC v2](notification-delivery-ipc.md)。

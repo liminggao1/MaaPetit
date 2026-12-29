@@ -1,6 +1,6 @@
 # Architecture
 
-MaaPetit runs as a single desktop process (`MaaPetit.exe`, built from the Tauri 2 Rust binary `mxu.exe`) paired with an isolated Python 3.12.10 Agent child process managed through MaaFramework IPC.
+MaaPetit runs as a single desktop process (`mymaa.exe` on Windows, built with Tauri 2 and Rust) paired with an isolated Python 3.12.10 Agent child process managed through MaaFramework IPC.
 
 ## Four-Layer System Diagram
 
@@ -56,7 +56,7 @@ The frontend uses React 19, Vite, and Zustand stores, sharing the same bundle be
 
 ## Tauri 2 Rust Host (`client/src-tauri/`)
 
-`client/src-tauri/` is a multi-crate Cargo workspace. It contains the desktop shell `mxu` (`src/`, renamed to `MaaPetit.exe`), the headless daemon `crates/maapetit-daemon/`, and the other crates declared in `client/src-tauri/Cargo.toml`. Key modules include:
+`client/src-tauri/` is a multi-crate Cargo workspace. It contains the desktop shell `mxu` (`src/`, built as `mymaa.exe` on Windows), the headless daemon `crates/maapetit-daemon/`, and the other crates declared in `client/src-tauri/Cargo.toml`. Key modules include:
 
 - **Command handlers by crate**: MaaFramework lifecycle in `crates/maapetit-maa` (`crates/maapetit-maa/src/commands/maa_core.rs`, `crates/maapetit-maa/src/agent.rs`), fishing harvest aggregation in `crates/maapetit-account` (`crates/maapetit-account/src/fishing_stats.rs`), update mirror probing and delta patching in `crates/maapetit-update` (`crates/maapetit-update/src/update.rs`, `crates/maapetit-update/src/update_mirrors.rs`), diagnostic bundles and telemetry in `crates/maapetit-telemetry` (`crates/maapetit-telemetry/src/task_diagnostics.rs`, `crates/maapetit-telemetry/src/diagnostic_upload.rs`, `crates/maapetit-telemetry/src/telemetry.rs`). Shell-only tray/window/overlay commands live in `client/src-tauri/src/commands/`.
 - **Host services**: `crates/maapetit-aggregator/src/lib.rs` shares a process-local cache between IPC and HTTP. `crates/maapetit-routes/src/lib.rs` manages route files that the Agent validates again. `client/src-tauri/src/commands/overlay/debug.rs` manages the debug HUD and local UDP receiver, while `crates/maapetit-core/src/commands/storage_cleanup.rs` enforces age and size limits on caches and logs.

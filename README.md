@@ -52,6 +52,8 @@ Powered by [MaaFramework](https://github.com/MaaXYZ/MaaFramework) & [MXU](https:
 
 前往 [GitHub Releases](https://github.com/architect9331/MaaPetit/releases) 选择对应系统的安装包或便携包：
 
+本分支自行构建的 Windows 包使用 `mymaa.exe`（桌面端）和 `mymaad.exe`（无头服务）。下表和使用手册中的原文件名对应上游发布包。
+
 | 系统 | 下载 | 说明 |
 | --- | --- | --- |
 | Windows | [![Setup x64](https://img.shields.io/badge/Setup-x64-1f6feb)](https://github.com/architect9331/MaaPetit/releases)<br>[![Portable x64](https://img.shields.io/badge/Portable-x64-56b4d3)](https://github.com/architect9331/MaaPetit/releases) | 推荐安装包（支持后台静默更新）；便携包完整解压到普通目录后运行 `MaaPetit.exe` |

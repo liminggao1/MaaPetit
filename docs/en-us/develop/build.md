@@ -2,6 +2,8 @@
 
 This guide covers setting up a Windows x64 build machine, compiling the Tauri desktop client, assembling the locked Python + MaaFramework runtime, and syncing binaries locally.
 
+Windows builds from this branch use `mymaa.exe` for the desktop app and `mymaad.exe` for the headless service. Upstream releases use different filenames. To update, pull the source, rebuild, and extract the package into a separate directory.
+
 ## Build Environment Requirements
 
 - **Operating System**: Windows 10 or Windows 11 x64.
@@ -73,8 +75,8 @@ To compile a standalone binary without the Vite dev server:
 
 ```bash
 cd client
-pnpm exec tauri build --no-bundle --debug -- --locked   # debug: client/src-tauri/target/debug/mxu
-pnpm run build:app                                      # release: client/src-tauri/target/release/mxu
+pnpm exec tauri build --no-bundle --debug -- --locked   # debug: client/src-tauri/target/debug/mymaa
+pnpm run build:app                                      # release: client/src-tauri/target/release/mymaa
 ```
 
 ### Known limitations and troubleshooting
@@ -116,7 +118,7 @@ pwsh -NoProfile -ExecutionPolicy Bypass -File scripts/build.ps1 -Action Package
 `Package` is the default `-Action`. It executes the full pipeline in order:
 
 1. Verifies host Python `>= 3.11` and runs `python scripts/release.py check` (lockfiles, three-file client version parity, OCR model byte sizes and SHA-256 hashes, `interface.json` imports/locales, JSON syntax, Python `compile()` syntax, and GitHub `< 100 MiB` file limit).
-2. Verifies Node `v24.13.0` and `pnpm@10.28.0`, runs `pnpm install --frozen-lockfile`, and compiles the frontend (`client/dist`) plus Tauri release executable (`client/src-tauri/target/release/mxu.exe`) via `pnpm build:app`.
+2. Verifies Node `v24.13.0` and `pnpm@10.28.0`, runs `pnpm install --frozen-lockfile`, and compiles the frontend (`client/dist`) plus Tauri release executable (`client/src-tauri/target/release/mymaa.exe`) via `pnpm build:app`.
 3. Downloads CPython `3.12.10` into `.build/downloads/` (SHA-256 verified against `build/runtime.lock.json`), installs the locked Windows x64 wheels via `uv export --frozen --no-default-groups` + `uv pip install --target --require-hashes`, and moves MaaFramework native libraries and `MaaAgentBinary` directly from the installed wheels into `maafw/`.
 4. Assembles a clean runtime staging tree, generates `maafw/integrity.json`, collects third-party npm and Cargo dependency licenses, and runs two isolated embedded-Python verification subprocesses (MaaFramework CPU bundle load + `agent/main.py` custom action/recognition registration).
 5. Emits release archives, optional installer and checksums under `artifacts/` (where `{version}` comes from `interface.json`):
@@ -132,12 +134,12 @@ pwsh -NoProfile -ExecutionPolicy Bypass -File scripts/build.ps1 -Action Package
 | --- | --- |
 | `python scripts/release.py check` (or `-Action Check`) | Fast static check of manifests, lockfiles, three client versions, OCR hashes, JSON, and Python syntax |
 | `pwsh -NoProfile -File scripts/build.ps1 -Action Runtime` | Prepares and verifies a standalone runtime under `.build/runtime/` (cleaned before rebuild) without compiling the Rust/React client |
-| `pwsh -NoProfile -File scripts/build.ps1 -Action Build` | Compiles `client/dist` and `client/src-tauri/target/release/mxu.exe` without assembling release zip archives |
+| `pwsh -NoProfile -File scripts/build.ps1 -Action Build` | Compiles `client/dist` and `client/src-tauri/target/release/mymaa.exe` plus the headless `mymaad.exe` without assembling release zip archives |
 | `pwsh -NoProfile -File scripts/build.ps1 -Action Package` | Full client build + runtime assembly + `artifacts/` zip and checksum packaging |
 
 Optional parameters on `scripts/build.ps1`:
 
-- `-ClientCache <dir>` and `-SaveClientCache <dir>`: reuse or save prebuilt desktop client outputs (`mxu.exe` + `licenses/dependencies/` + `meta.json`) when `client/`, `.node-version`, `rust-toolchain.toml`, and compile-time embedded inputs have not changed.
+- `-ClientCache <dir>` and `-SaveClientCache <dir>`: reuse or save prebuilt desktop client outputs (`mymaa.exe` + `mymaad.exe` + `licenses/dependencies/` + `meta.json`) when `client/`, `.node-version`, `rust-toolchain.toml`, and compile-time embedded inputs have not changed.
 - `-PnpmStore <dir>`: override pnpm's content-addressable store directory.
 
 ### Version Alignment Rules

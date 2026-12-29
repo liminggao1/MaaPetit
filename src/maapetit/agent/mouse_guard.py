@@ -524,7 +524,7 @@ class _NativeMouseGuard:
     def _spawn_standalone(self, k32: ctypes.WinDLL) -> _ActiveGuardChannel | None:
         from maapetit.paths import app_root
 
-        exe_path = app_root() / "MaaPetit.exe"
+        exe_path = app_root() / "mymaa.exe"
         if not exe_path.is_file() or not _exe_supports_mouse_guard(exe_path):
             return None
 

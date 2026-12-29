@@ -2,6 +2,8 @@
 
 本文说明 MaaPetit 的本地开发调试入口、Windows/Linux 构建环境准备、`scripts/build.ps1` 打包动作、锁定依赖与许可证打包规则。GitHub Actions 自动发版、增量补丁生成与多线路镜像同步流程见 [测试、CI 与发布](testing-and-ci.md)。
 
+本分支的 Windows 桌面端为 `mymaa.exe`，无头服务为 `mymaad.exe`。上游发布包使用不同的文件名。更新时请拉取源码后重新构建，并解压到独立目录。
+
 ## 本地开发调试（Windows / Linux 通用）
 
 仓库采用标准工具链约定，**无需拷贝文件或解压便携包**：
@@ -94,8 +96,8 @@ pnpm run dev:app
 
 ```bash
 cd client
-pnpm exec tauri build --no-bundle --debug -- --locked   # debug: client/src-tauri/target/debug/mxu
-pnpm run build:app                                      # release: client/src-tauri/target/release/mxu
+pnpm exec tauri build --no-bundle --debug -- --locked   # debug: client/src-tauri/target/debug/mymaa
+pnpm run build:app                                      # release: client/src-tauri/target/release/mymaa
 ```
 
 ### 已知限制与排错
@@ -170,7 +172,7 @@ pwsh -NoProfile -ExecutionPolicy Bypass -File scripts/build.ps1 -Action Runtime
 pwsh -NoProfile -ExecutionPolicy Bypass -File scripts/build.ps1 -Action Build
 ```
 
-完成源码检查后编译前端（产物位于 `client/dist/`）与 Rust Tauri 可执行文件（产物位于 `client/src-tauri/target/release/mxu.exe`），不下载 Python 运行时也不生成压缩包。
+完成源码检查后编译前端（产物位于 `client/dist/`）与 Rust Tauri 可执行文件（产物位于 `client/src-tauri/target/release/`，含 `mymaa.exe` 和 `mymaad.exe`），不下载 Python 运行时也不生成压缩包。
 
 ## 版本号与目录隔离规范
 

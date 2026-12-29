@@ -52,6 +52,8 @@ Powered by [MaaFramework](https://github.com/MaaXYZ/MaaFramework) & [MXU](https:
 
 Go to [GitHub Releases](https://github.com/architect9331/MaaPetit/releases) and choose the package for your platform:
 
+Windows builds from this branch use `mymaa.exe` (desktop) and `mymaad.exe` (headless). The filenames in the table and user manual refer to upstream releases.
+
 | Platform | Download | Notes |
 | --- | --- | --- |
 | Windows | [![Setup x64](https://img.shields.io/badge/Setup-x64-1f6feb)](https://github.com/architect9331/MaaPetit/releases)<br>[![Portable x64](https://img.shields.io/badge/Portable-x64-56b4d3)](https://github.com/architect9331/MaaPetit/releases) | Installer recommended (supports silent background updates); portable `.zip` runs `MaaPetit.exe` after full extraction into a normal folder |

@@ -74,12 +74,17 @@ version = "2.7.1-maapetit.36"
 
 [package]
 name = "mxu"
+default-run = "mymaa"
 version.workspace = true
 description = "MaaPetit desktop client for Petit Planet automation, based on MXU"
 authors = ["MaaPetit contributors"]
 edition = "2021"
 
 # See more keys and their definitions at https://doc.rust-lang.org/cargo/reference/manifest.html
+
+[[bin]]
+name = "mymaa"
+path = "src/main.rs"
 
 [lib]
 # The `_lib` suffix may seem redundant but it is necessary

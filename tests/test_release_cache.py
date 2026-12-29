@@ -36,15 +36,15 @@ class ReleaseCacheTests(unittest.TestCase):
     def test_save_and_validate_client_cache_round_trip(self):
         with tempfile.TemporaryDirectory() as tmp:
             root = Path(tmp)
-            exe = root / "mxu.exe"
-            exe.with_name("maapetitd.exe").write_bytes(b"MZ-daemon")
+            exe = root / "mymaa.exe"
+            exe.with_name("mymaad.exe").write_bytes(b"MZ-daemon")
             exe.write_bytes(b"MZ-fake-desktop-client")
             licenses = self._make_fake_licenses(root / "stage")
             cache_dir = root / "client-cache"
 
             release.save_client_cache(cache_dir, exe, licenses)
             cached_exe, cached_licenses = release.validate_client_cache(cache_dir)
-            self.assertEqual(cached_exe.with_name("maapetitd.exe").read_bytes(), b"MZ-daemon")
+            self.assertEqual(cached_exe.with_name("mymaad.exe").read_bytes(), b"MZ-daemon")
 
             self.assertEqual(cached_exe.read_bytes(), b"MZ-fake-desktop-client")
             self.assertTrue((cached_licenses / "index.json").is_file())
@@ -53,8 +53,8 @@ class ReleaseCacheTests(unittest.TestCase):
     def test_validate_client_cache_rejects_missing_or_version_mismatch(self):
         with tempfile.TemporaryDirectory() as tmp:
             root = Path(tmp)
-            exe = root / "mxu.exe"
-            exe.with_name("maapetitd.exe").write_bytes(b"MZ-daemon")
+            exe = root / "mymaa.exe"
+            exe.with_name("mymaad.exe").write_bytes(b"MZ-daemon")
             exe.write_bytes(b"MZ-original")
             licenses = self._make_fake_licenses(root / "stage")
             cache_dir = root / "client-cache"
@@ -68,8 +68,8 @@ class ReleaseCacheTests(unittest.TestCase):
                 release.validate_client_cache(cache_dir)
 
             release.save_client_cache(cache_dir, exe, licenses)
-            (cache_dir / "mxu.exe").unlink()
-            with self.assertRaisesRegex(ValueError, "missing mxu.exe"):
+            (cache_dir / "mymaa.exe").unlink()
+            with self.assertRaisesRegex(ValueError, "missing mymaa.exe"):
                 release.validate_client_cache(cache_dir)
 
     def test_validate_client_cache_rejects_modified_compile_time_embedded_inputs(self):
@@ -87,8 +87,8 @@ class ReleaseCacheTests(unittest.TestCase):
                 path.parent.mkdir(parents=True, exist_ok=True)
                 path.write_text(initial, encoding="utf-8")
 
-            exe = Path(tmp) / "mxu.exe"
-            exe.with_name("maapetitd.exe").write_bytes(b"MZ-daemon")
+            exe = Path(tmp) / "mymaa.exe"
+            exe.with_name("mymaad.exe").write_bytes(b"MZ-daemon")
             exe.write_bytes(b"MZ-embedded-test")
             licenses = self._make_fake_licenses(Path(tmp) / "stage")
             cache_dir = Path(tmp) / "client-cache"
@@ -192,8 +192,8 @@ class ReleaseCacheTests(unittest.TestCase):
             fake_root = Path(tmp) / "repo"
             fake_root.mkdir(parents=True, exist_ok=True)
             (fake_root / "interface.json").write_text(json.dumps({"version": "0.1.0"}), encoding="utf-8")
-            exe = fake_root / "mxu.exe"
-            exe.with_name("maapetitd.exe").write_bytes(b"MZ-daemon")
+            exe = fake_root / "mymaa.exe"
+            exe.with_name("mymaad.exe").write_bytes(b"MZ-daemon")
             exe.write_bytes(b"MZ")
             stages: list[Path] = []
 
