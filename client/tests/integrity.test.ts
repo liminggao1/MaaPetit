@@ -18,7 +18,7 @@ import {
 import { captureFeedback } from '@/utils/feedbackReport';
 
 const sampleModified: IntegrityReport = {
-  status: 'official_modified',
+  status: 'mymaa_modified',
   reason: 'files_tampered',
   mode: 'fast',
   checkedAt: '2026-12-16T00:00:00Z',
@@ -40,12 +40,12 @@ const makeReport = (overrides: Partial<IntegrityReport>): IntegrityReport => ({
 describe('integrity helpers and diagnostic pipeline', () => {
   it('formats privacy-safe summaries without exposing file paths', () => {
     const summary = formatIntegritySummary(sampleModified);
-    expect(summary).toBe('official_modified (modified=2, missing=0, extra=1)');
+    expect(summary).toBe('mymaa_modified (modified=2, missing=0, extra=1)');
     expect(summary).not.toContain('tasks/daily.json');
 
-    expect(isIntegrityWarningStatus('official_modified')).toBe(true);
+    expect(isIntegrityWarningStatus('mymaa_modified')).toBe(true);
     expect(isIntegrityWarningStatus('unofficial_build')).toBe(true);
-    expect(isIntegrityWarningStatus('official_clean')).toBe(false);
+    expect(isIntegrityWarningStatus('mymaa_clean')).toBe(false);
     expect(isIntegrityWarningStatus('dev_build')).toBe(false);
     expect(isIntegrityWarningStatus(null)).toBe(false);
   });
@@ -102,7 +102,7 @@ describe('integrity helpers and diagnostic pipeline', () => {
           }),
       )
       .mockRejectedValueOnce(new Error('ipc offline'));
-    const freshClean = makeReport({ status: 'official_clean', reason: 'ok', mode: 'full' });
+    const freshClean = makeReport({ status: 'mymaa_clean', reason: 'ok', mode: 'full' });
     const recheckSpy = vi.spyOn(hostClient, 'command').mockResolvedValueOnce(freshClean);
 
     try {
@@ -110,7 +110,7 @@ describe('integrity helpers and diagnostic pipeline', () => {
       const recheckResult = await useIntegrityStore.getState().recheck();
       expect(recheckResult).toEqual(freshClean);
 
-      resolveRefresh(makeReport({ status: 'official_modified', mode: 'fast' }));
+      resolveRefresh(makeReport({ status: 'mymaa_modified', mode: 'fast' }));
       const refreshResult = await refreshPromise;
       expect(refreshResult).toEqual(freshClean);
       expect(useIntegrityStore.getState().report).toEqual(freshClean);
@@ -173,7 +173,7 @@ describe('integrity helpers and diagnostic pipeline', () => {
   it('logs when integrity outcome changes from stage 1 clean to stage 2 modified without duplicating identical reports', async () => {
     resetIntegrityStoreForTests();
     const clean = makeReport({
-      status: 'official_clean',
+      status: 'mymaa_clean',
       reason: 'ok',
       mode: 'fast',
       modifiedCount: 0,
@@ -184,7 +184,7 @@ describe('integrity helpers and diagnostic pipeline', () => {
       extraFiles: [],
     });
     const modified = makeReport({
-      status: 'official_modified',
+      status: 'mymaa_modified',
       reason: 'files_tampered',
       mode: 'full',
       modifiedCount: 1,

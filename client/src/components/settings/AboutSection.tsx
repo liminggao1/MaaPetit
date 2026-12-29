@@ -237,8 +237,8 @@ export function AboutSection() {
           )}
           <div className="min-w-0">
             <div className="text-xs font-semibold text-text-primary">
-              {integrityReport?.status === 'official_clean'
-                ? t('integrity.status.officialClean')
+              {integrityReport?.status === 'mymaa_clean'
+                ? t('integrity.status.mymaaClean')
                 : integrityReport?.status === 'dev_build'
                   ? t('integrity.status.devBuild')
                   : integrityReport && isIntegrityWarningStatus(integrityReport.status)

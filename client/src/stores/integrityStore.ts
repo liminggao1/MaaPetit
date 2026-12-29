@@ -3,8 +3,8 @@ import { command, query, watchJournal } from '@/services/hostClient';
 import { loggers } from '@/utils/logger';
 
 export type IntegrityStatus =
-  | 'official_clean'
-  | 'official_modified'
+  | 'mymaa_clean'
+  | 'mymaa_modified'
   | 'unofficial_build'
   | 'dev_build';
 
@@ -38,11 +38,11 @@ export interface IntegrityReport {
 const DISMISS_STORAGE_KEY = 'maapetit.integrityBannerDismissed';
 
 export function isIntegrityWarningStatus(status?: IntegrityStatus | null): boolean {
-  return status === 'unofficial_build' || status === 'official_modified';
+  return status === 'unofficial_build' || status === 'mymaa_modified';
 }
 
 export function formatIntegritySummary(report: IntegrityReport): string {
-  if (report.status === 'official_modified') {
+  if (report.status === 'mymaa_modified') {
     return `${report.status} (modified=${report.modifiedCount}, missing=${report.missingCount}, extra=${report.extraCount})`;
   }
   if (report.status === 'unofficial_build') {

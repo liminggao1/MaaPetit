@@ -5018,17 +5018,17 @@ export default {
       unverified: '検証エラー',
     },
     status: {
-      officialClean: '公式ビルド（検証済み）',
+      mymaaClean: 'mymaa 独自ビルド（検証済み）',
       devBuild: '開発ビルド',
       checking: '整合性を検証中...',
       unavailable: '整合性ステータスを取得できません',
     },
     banner: {
-      unofficial: '非公式ビルド（独自ビルドやコミュニティ改変版など）を実行しています。AGPL-3.0 に基づき自由に改変できますが、公式サポートは公式リリースのみ対象です。',
-      modified: 'ローカルファイルが公式リリースマニフェストと一致しません（変更 {{modified}} 件、欠落 {{missing}} 件、追加 {{extra}} 件）。心当たりがない場合は入手元を確認してください。改変版への公式トラブルシューティングは提供できません。',
-      missingFiles: '整合性検証ファイルが見つかりません。公式リリースを使用している場合は、展開漏れやセキュリティソフトによる隔離を確認してください。',
+      unofficial: 'mymaa の署名またはマニフェストを検証できません。入手元を確認してください。',
+      modified: 'mymaa の署名済みマニフェストと一致しません（変更 {{modified}} 件、欠落 {{missing}} 件、追加 {{extra}} 件）。',
+      missingFiles: 'mymaa のマニフェストまたは署名がありません。展開漏れを確認してください。',
       mismatch: '整合性マニフェストが現在のクライアントのバージョンまたはプラットフォームと一致しません。更新の中断や異なるバージョンの混在が原因の可能性があります。',
-      ioError: 'ローカルの整合性検証ファイルを読み込めませんでした。権限を確認するか、公式パッケージを再展開してください。',
+      ioError: 'mymaa の検証ファイルを読み込めません。フォルダーの権限を確認してください。',
     },
     dialog: {
       details: '詳細を見る',
@@ -5043,7 +5043,7 @@ export default {
       copySummary: '概要をコピー',
       copied: 'コピーしました',
       recheck: '再検証',
-      officialReleases: '公式リリースページ',
+      officialReleases: 'MaaPetit のリリースページ',
     },
   },
   bag: {

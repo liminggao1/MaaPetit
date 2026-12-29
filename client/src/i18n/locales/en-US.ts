@@ -5051,17 +5051,17 @@ export default {
       unverified: 'Unverified',
     },
     status: {
-      officialClean: 'Official Build (Verified)',
+      mymaaClean: 'mymaa build (verified)',
       devBuild: 'Dev Build',
       checking: 'Verifying integrity...',
       unavailable: 'Unable to read integrity status',
     },
     banner: {
-      unofficial: 'You are running an unofficial build (such as a self-compiled or community-modified version). Under AGPL-3.0 you are free to modify the software, but official support is only provided for official releases.',
-      modified: 'Local files differ from the official release manifest ({{modified}} modified, {{missing}} missing, {{extra}} extra). If you did not make these changes, please verify the download source; official troubleshooting is unavailable for modified builds.',
-      missingFiles: 'Integrity verification files are missing. If you downloaded an official release, check whether extraction was incomplete or antivirus software quarantined them.',
+      unofficial: 'Could not verify the mymaa signature or manifest. Check the download source.',
+      modified: 'Files differ from the signed mymaa manifest ({{modified}} modified, {{missing}} missing, {{extra}} extra).',
+      missingFiles: 'The mymaa manifest or signature is missing. Check that the archive was fully extracted.',
       mismatch: 'The integrity manifest does not match this client version or platform, which usually indicates an incomplete update or mixed files.',
-      ioError: 'Unable to read local integrity verification files. Check file permissions or try re-extracting the official package.',
+      ioError: 'Cannot read the mymaa verification files. Check folder permissions.',
     },
     dialog: {
       details: 'View Details',
@@ -5076,7 +5076,7 @@ export default {
       copySummary: 'Copy Summary',
       copied: 'Copied',
       recheck: 'Recheck',
-      officialReleases: 'Official Releases',
+      officialReleases: 'Upstream MaaPetit releases',
     },
   },
   bag: {

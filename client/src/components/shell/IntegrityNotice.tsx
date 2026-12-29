@@ -28,7 +28,7 @@ function openExternalUrl(url: string): void {
 }
 
 export function getIntegrityBadgeLabel(t: TFunction, report: IntegrityReport): string {
-  if (report.status === 'official_modified') {
+  if (report.status === 'mymaa_modified') {
     return t('integrity.badge.modified');
   }
   if (
@@ -44,7 +44,7 @@ export function getIntegrityBadgeLabel(t: TFunction, report: IntegrityReport): s
 }
 
 export function getIntegrityWarningText(t: TFunction, report: IntegrityReport): string {
-  if (report.status === 'official_modified') {
+  if (report.status === 'mymaa_modified') {
     return t('integrity.banner.modified', {
       modified: report.modifiedCount,
       missing: report.missingCount,
@@ -140,8 +140,8 @@ function IntegrityDetailDialog({
 
   const isWarning = isIntegrityWarningStatus(report.status);
   const title =
-    report.status === 'official_clean'
-      ? t('integrity.status.officialClean')
+    report.status === 'mymaa_clean'
+      ? t('integrity.status.mymaaClean')
       : report.status === 'dev_build'
         ? t('integrity.status.devBuild')
         : getIntegrityBadgeLabel(t, report);
@@ -249,7 +249,7 @@ function IntegrityDetailDialog({
   );
 }
 
-/** Sidebar warning shown only for `unofficial_build` or `official_modified`. */
+/** Sidebar warning shown only for `unofficial_build` or `mymaa_modified`. */
 export function IntegrityBadge() {
   const { t } = useTranslation();
   const report = useIntegrityStore((s) => s.report);

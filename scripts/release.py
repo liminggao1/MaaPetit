@@ -776,8 +776,10 @@ def installer_from_input(input_path: Path, output: Path | None = None) -> Path:
 
 def package(executable: Path, *, client_cache: Path | None = None, save_cache: Path | None = None,
             installer_mode: Literal["auto", "required", "skip"] = "auto",
-            signing_key_pem: str | None = None) -> None:
+            signing_key_pem: str | None = None, local_mymaa: bool = False) -> None:
     signing_key = signing_key_pem if signing_key_pem is not None else os.environ.get("INTEGRITY_SIGNING_KEY", "")
+    if local_mymaa and not signing_key.strip():
+        raise ValueError("A local mymaa release requires a signing key")
     if installer_mode not in {"auto", "required", "skip"}:
         raise ValueError("Invalid installer mode")
     compiler = None if installer_mode == "skip" else find_makensis()
@@ -795,6 +797,11 @@ def package(executable: Path, *, client_cache: Path | None = None, save_cache: P
         stage = prepare(stage, verify=False)
         shutil.copy2(executable, stage / "mymaa.exe")
         shutil.copy2(executable.with_name("mymaad.exe"), stage / "mymaad.exe")
+        if local_mymaa:
+            public_key = gim.parse_embedded_public_key()
+            for name in ("mymaa.exe", "mymaad.exe"):
+                if public_key not in (stage / name).read_bytes():
+                    raise ValueError(f"{name} lacks the current mymaa public key. Rebuild before signing.")
         if cached_licenses is not None:
             shutil.copytree(cached_licenses, stage / "licenses/dependencies", dirs_exist_ok=True)
             print(f"Reused verified prebuilt desktop client cache: {client_cache}", flush=True)
@@ -818,19 +825,20 @@ def package(executable: Path, *, client_cache: Path | None = None, save_cache: P
             (p.relative_to(stage_resolved).as_posix() for p in release_files),
         )
         out = ROOT / "artifacts"
-        binary_zip = out / f"MaaPetit-v{version}-win-x86_64.zip"
-        source_zip = out / f"MaaPetit-v{version}-source.zip"
+        prefix = "mymaa-signed" if local_mymaa else "MaaPetit"
+        binary_zip = out / f"{prefix}-v{version}-win-x86_64.zip"
+        source_zip = out / f"{prefix}-v{version}-source.zip"
         write_zip(binary_zip, release_files, stage)
         write_zip(source_zip, files, ROOT)
         packages = [binary_zip, source_zip]
-        installer_exe = out / f"MaaPetit-v{version}-win-x86_64-setup.exe"
+        installer_exe = out / f"{prefix}-v{version}-win-x86_64-setup.exe"
         if compiler is not None:
             packages.append(build_installer(stage, version, installer_exe, makensis_path=compiler))
         else:
             print("Installer skipped (--installer skip or NSIS unavailable); portable and source archives are unchanged.", flush=True)
             # Do not accidentally upload a stale installer from a prior package run.
             installer_exe.unlink(missing_ok=True)
-        checksum_path = out / f"MaaPetit-v{version}-SHA256SUMS.txt"
+        checksum_path = out / f"{prefix}-v{version}-SHA256SUMS.txt"
         checksum_path.write_text("".join(f"{sha256(path)}  {path.name}\n" for path in packages), encoding="utf-8")
         print(f"Release package: {binary_zip}\nCorresponding source: {source_zip}\nChecksums: {checksum_path}", flush=True)
     finally:
@@ -848,6 +856,8 @@ def main():
     verify = sub.add_parser("verify-runtime", help="Verify an already prepared runtime")
     verify.add_argument("--output", type=Path, required=True)
     release = sub.add_parser("package", help="Package a newly built executable with a clean runtime")
+    release.add_argument("--mymaa-key-stdin", action="store_true",
+                         help="Require a mymaa manifest signature using a PEM key piped from the local signer")
     release.add_argument("--executable", type=Path, default=ROOT / "client/src-tauri/target/release/mymaa.exe")
     release.add_argument("--installer", choices=("auto", "required", "skip"), default="auto")
     installer = sub.add_parser("installer", help="Build an NSIS installer from a portable ZIP or clean staged runtime")
@@ -872,12 +882,15 @@ def main():
         print(f"Installer: {installer_from_input(args.input, args.output)}", flush=True)
     else:
         signing_key = os.environ.pop("INTEGRITY_SIGNING_KEY", "")
+        if args.mymaa_key_stdin:
+            signing_key = sys.stdin.read().strip()
         package(
             args.executable.resolve(),
             client_cache=args.client_cache.resolve() if args.client_cache else None,
             save_cache=args.save_client_cache.resolve() if args.save_client_cache else None,
             installer_mode=args.installer,
             signing_key_pem=signing_key,
+            local_mymaa=args.mymaa_key_stdin,
         )
 
 

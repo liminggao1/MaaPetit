@@ -30,17 +30,13 @@ const FAST_RECHECK_COOLDOWN: Duration = Duration::from_secs(10);
 const FULL_RECHECK_COOLDOWN: Duration = Duration::from_secs(5);
 const FULL_EXPORT_REUSE_WINDOW: Duration = Duration::from_secs(30);
 
-/// Official Ed25519 public key (32 raw bytes) compiled directly into the binary,
-/// paired with the `INTEGRITY_SIGNING_KEY` secret used by official release workflows.
-///
-/// An all-zero key is intentionally rejected so builds without a configured official
-/// key report `unofficial_build`.
-#[cfg(not(debug_assertions))]
-const OFFICIAL_PUBLIC_KEY: [u8; 32] = [
-    0x64, 0x64, 0x27, 0xe6, 0x2c, 0xda, 0x91, 0xc8,
-    0x65, 0xbb, 0x2e, 0x5c, 0xe6, 0x83, 0x2f, 0xda,
-    0xb7, 0xd5, 0x42, 0xb7, 0x03, 0xfc, 0x99, 0x48,
-    0x82, 0xd0, 0x71, 0xd8, 0x6c, 0xa1, 0xb5, 0xf5,
+/// Trust anchor for this fork only. Never report a mymaa signature as an upstream release.
+#[cfg(any(not(debug_assertions), test))]
+const MYMAA_PUBLIC_KEY: [u8; 32] = [
+    0xe3, 0x02, 0x05, 0x28, 0x0f, 0xba, 0x3e, 0x5b,
+    0xaa, 0x01, 0xb2, 0x28, 0xec, 0x3b, 0x39, 0x48,
+    0xb8, 0x7d, 0x51, 0xa6, 0xd6, 0x68, 0xc0, 0xed,
+    0x60, 0x8a, 0x25, 0xda, 0x87, 0xff, 0xb1, 0x25,
 ];
 
 // Inside watched directories, only runtime bytecode caches are ignored at arbitrary depth.
@@ -66,8 +62,8 @@ const IGNORED_SUFFIXES: &[&str] = &[".pdb"];
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
 pub enum IntegrityStatus {
-    OfficialClean,
-    OfficialModified,
+    MymaaClean,
+    MymaaModified,
     UnofficialBuild,
     DevBuild,
 }
@@ -75,8 +71,8 @@ pub enum IntegrityStatus {
 impl IntegrityStatus {
     pub const fn as_str(self) -> &'static str {
         match self {
-            Self::OfficialClean => "official_clean",
-            Self::OfficialModified => "official_modified",
+            Self::MymaaClean => "mymaa_clean",
+            Self::MymaaModified => "mymaa_modified",
             Self::UnofficialBuild => "unofficial_build",
             Self::DevBuild => "dev_build",
         }
@@ -182,7 +178,7 @@ impl IntegrityReport {
     /// Compact privacy-safe summary suitable for logs and feedback reports (never includes file paths).
     pub fn summary(&self) -> String {
         match self.status {
-            IntegrityStatus::OfficialModified => format!(
+            IntegrityStatus::MymaaModified => format!(
                 "{} (modified={}, missing={}, extra={})",
                 self.status.as_str(),
                 self.modified_count,
@@ -192,7 +188,7 @@ impl IntegrityReport {
             IntegrityStatus::UnofficialBuild => {
                 format!("{} ({})", self.status.as_str(), self.reason.as_str())
             }
-            IntegrityStatus::OfficialClean | IntegrityStatus::DevBuild => {
+            IntegrityStatus::MymaaClean | IntegrityStatus::DevBuild => {
                 self.status.as_str().to_string()
             }
         }
@@ -390,7 +386,7 @@ impl IntegrityState {
                 if let Some(cached) = self.cached() {
                     let reusable = cached.mode == IntegrityMode::Full.as_str()
                         && (!only_reuse_when_clean
-                            || cached.status == IntegrityStatus::OfficialClean);
+                            || cached.status == IntegrityStatus::MymaaClean);
                     if reusable {
                         return (cached, false);
                     }
@@ -443,7 +439,7 @@ impl IntegrityState {
     ) {
         if mode == IntegrityMode::Full {
             state.pinned_tier2_paths = tier2_flagged;
-        } else if report.status == IntegrityStatus::OfficialClean {
+        } else if report.status == IntegrityStatus::MymaaClean {
             state.pinned_tier2_paths.clear();
         } else {
             state.pinned_tier2_paths.extend(tier2_flagged);
@@ -516,7 +512,7 @@ fn verify_directory_with_pinned(
         verify_directory_with_params_and_pinned(
             root,
             mode,
-            &OFFICIAL_PUBLIC_KEY,
+            &MYMAA_PUBLIC_KEY,
             current_platform_arch(),
             env!("CARGO_PKG_VERSION"),
             cfg!(any(target_os = "windows", target_os = "macos")),
@@ -795,9 +791,9 @@ fn verify_directory_with_params_and_pinned(
     let extra_count = extra_all.len();
 
     let (status, reason) = if modified_count == 0 && missing_count == 0 && extra_count == 0 {
-        (IntegrityStatus::OfficialClean, IntegrityReason::Ok)
+        (IntegrityStatus::MymaaClean, IntegrityReason::Ok)
     } else {
-        (IntegrityStatus::OfficialModified, IntegrityReason::FilesTampered)
+        (IntegrityStatus::MymaaModified, IntegrityReason::FilesTampered)
     };
 
     modified_all.truncate(MAX_REPORTED_FILES);
@@ -1169,7 +1165,7 @@ fn scan_watched_dir_inner(
 
 /// Run a two-stage startup verification on the runtime root:
 /// 1. Immediate Fast check (Tier 1 hashes + Tier 2 sizes) and emit `IntegrityChanged` right away.
-/// 2. If the manifest signature is valid (`OfficialClean` or `OfficialModified`), follow up with
+/// 2. If the manifest signature is valid (`MymaaClean` or `MymaaModified`), follow up with
 ///    a background Full check (full Tier 2 SHA-256) so same-size Tier 2 edits are also caught on
 ///    startup, emitting `IntegrityChanged` again if the semantic outcome changes.
 fn io_error_report(mode: IntegrityMode) -> IntegrityReport {
@@ -1201,7 +1197,7 @@ where
 
     if matches!(
         fast_report.status,
-        IntegrityStatus::OfficialClean | IntegrityStatus::OfficialModified
+        IntegrityStatus::MymaaClean | IntegrityStatus::MymaaModified
     ) {
         let (full_report, changed) = check_fn(IntegrityMode::Full);
         if changed {

@@ -4987,17 +4987,17 @@ export default {
       unverified: '校验异常',
     },
     status: {
-      officialClean: '官方原版（已校验）',
+      mymaaClean: 'mymaa 自有构建（已校验）',
       devBuild: '开发构建',
       checking: '正在校验完整性...',
       unavailable: '无法获取完整性状态',
     },
     banner: {
-      unofficial: '当前运行的是非官方构建版本（如自行编译或社区衍生版）。依据 AGPL-3.0 协议你可以自由修改，但官方仅对原版发布提供技术支持。',
-      modified: '检测到本地文件与官方发布清单不一致（修改 {{modified}} 项、缺失 {{missing}} 项、新增 {{extra}} 项）。如非本人修改，建议核对来源；官方无法为已修改版本提供排查支持。',
-      missingFiles: '缺少完整性校验文件。如果你下载的是官方发布包，请检查是否解压不完整或被安全软件误删。',
+      unofficial: '无法验证 mymaa 的签名或清单。请核对下载来源。',
+      modified: '文件与 mymaa 签名清单不一致（修改 {{modified}} 项、缺失 {{missing}} 项、新增 {{extra}} 项）。',
+      missingFiles: '缺少 mymaa 完整性清单或签名。请检查是否已完整解压。',
       mismatch: '完整性清单与当前客户端版本或平台不匹配，通常由更新中断或混用不同版本文件导致。',
-      ioError: '读取本地完整性校验文件失败，请检查目录权限或重新解压官方发布包。',
+      ioError: '无法读取 mymaa 校验文件。请检查文件夹权限。',
     },
     dialog: {
       details: '查看详情',
@@ -5012,7 +5012,7 @@ export default {
       copySummary: '复制摘要',
       copied: '已复制',
       recheck: '重新校验',
-      officialReleases: '前往官方发布页',
+      officialReleases: 'MaaPetit 上游发布页',
     },
   },
   bag: {

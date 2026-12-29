@@ -8,6 +8,25 @@ use ring::rand::SystemRandom;
 use ring::signature::{Ed25519KeyPair, KeyPair};
 use serde_json::json;
 
+#[test]
+#[ignore = "Set MYMAA_VERIFY_DIR to a freshly extracted mymaa package"]
+fn verify_mymaa_package() {
+    let root = PathBuf::from(std::env::var_os("MYMAA_VERIFY_DIR").expect("MYMAA_VERIFY_DIR"));
+    for mode in [IntegrityMode::Fast, IntegrityMode::Full] {
+        let report = verify_directory_with_params(
+            &root,
+            mode,
+            &MYMAA_PUBLIC_KEY,
+            current_platform_arch(),
+            env!("CARGO_PKG_VERSION"),
+            cfg!(any(target_os = "windows", target_os = "macos")),
+        );
+        assert_eq!(report.status, IntegrityStatus::MymaaClean, "{report:?}");
+        assert_eq!(report.reason, IntegrityReason::Ok);
+        assert_eq!(serde_json::to_value(&report).unwrap()["status"], "mymaa_clean");
+    }
+}
+
 fn temp_dir(label: &str) -> PathBuf {
     let dir = std::env::temp_dir().join(format!(
         "maapetit-integrity-test-{label}-{}",
@@ -81,11 +100,11 @@ fn clean_signed_directory_passes_fast_and_full() {
     fs::write(dir.join("tasks/__pycache__/x.pyc"), b"pyc").unwrap();
 
     let fast = verify_directory_with_params(&dir, IntegrityMode::Fast, &pub_key, "linux-x86_64", "2.7.1", false);
-    assert_eq!(fast.status, IntegrityStatus::OfficialClean);
+    assert_eq!(fast.status, IntegrityStatus::MymaaClean);
     assert_eq!(fast.reason, IntegrityReason::Ok);
 
     let full = verify_directory_with_params(&dir, IntegrityMode::Full, &pub_key, "linux-x86_64", "2.7.1", false);
-    assert_eq!(full.status, IntegrityStatus::OfficialClean);
+    assert_eq!(full.status, IntegrityStatus::MymaaClean);
     let _ = fs::remove_dir_all(&dir);
 }
 
@@ -98,17 +117,17 @@ fn detects_tier1_tamper_extra_file_and_tier2_full_hash() {
     // Same-size mutation on tier2 is skipped in Fast, caught in Full.
     fs::write(dir.join("resource/image/a.png"), b"PNGDATA9999").unwrap();
     let fast = verify_directory_with_params(&dir, IntegrityMode::Fast, &pub_key, "linux-x86_64", "2.7.1", false);
-    assert_eq!(fast.status, IntegrityStatus::OfficialClean);
+    assert_eq!(fast.status, IntegrityStatus::MymaaClean);
 
     let full = verify_directory_with_params(&dir, IntegrityMode::Full, &pub_key, "linux-x86_64", "2.7.1", false);
-    assert_eq!(full.status, IntegrityStatus::OfficialModified);
+    assert_eq!(full.status, IntegrityStatus::MymaaModified);
     assert_eq!(full.modified_files, vec!["resource/image/a.png"]);
 
     // Tier1 modification + extra file in watched dir caught in Fast.
     fs::write(dir.join("tasks/daily.json"), b"{\"task\":2}\n").unwrap();
     fs::write(dir.join("tasks/injected.json"), b"{}").unwrap();
     let fast2 = verify_directory_with_params(&dir, IntegrityMode::Fast, &pub_key, "linux-x86_64", "2.7.1", false);
-    assert_eq!(fast2.status, IntegrityStatus::OfficialModified);
+    assert_eq!(fast2.status, IntegrityStatus::MymaaModified);
     assert_eq!(fast2.modified_files, vec!["tasks/daily.json"]);
     assert_eq!(fast2.extra_files, vec!["tasks/injected.json"]);
     let _ = fs::remove_dir_all(&dir);
@@ -163,7 +182,7 @@ fn cooldown_gating_is_deterministic_without_sleep() {
 
     let first = state.check_fast_if_due_with(t0, |_| {
         (
-            IntegrityReport::simple(IntegrityStatus::OfficialClean, IntegrityReason::Ok, IntegrityMode::Fast),
+            IntegrityReport::simple(IntegrityStatus::MymaaClean, IntegrityReason::Ok, IntegrityMode::Fast),
             HashSet::new(),
         )
     });
@@ -179,7 +198,7 @@ fn cooldown_gating_is_deterministic_without_sleep() {
     // 11 seconds later with same outcome -> runs, changed == false.
     let same = state.check_fast_if_due_with(t0 + Duration::from_secs(11), |_| {
         (
-            IntegrityReport::simple(IntegrityStatus::OfficialClean, IntegrityReason::Ok, IntegrityMode::Fast),
+            IntegrityReport::simple(IntegrityStatus::MymaaClean, IntegrityReason::Ok, IntegrityMode::Fast),
             HashSet::new(),
         )
     });
@@ -189,7 +208,7 @@ fn cooldown_gating_is_deterministic_without_sleep() {
     // 22 seconds later with different outcome -> runs, changed == true.
     let changed = state.check_fast_if_due_with(t0 + Duration::from_secs(22), |_| {
         (
-            IntegrityReport::simple(IntegrityStatus::OfficialModified, IntegrityReason::FilesTampered, IntegrityMode::Fast),
+            IntegrityReport::simple(IntegrityStatus::MymaaModified, IntegrityReason::FilesTampered, IntegrityMode::Fast),
             HashSet::new(),
         )
     });
@@ -211,7 +230,7 @@ fn trailing_slash_rejected_and_case_insensitive_ignores_work() {
 #[test]
 fn format_manifest_section_sanitizes_and_truncates() {
     let mut report = IntegrityReport::simple(
-        IntegrityStatus::OfficialModified,
+        IntegrityStatus::MymaaModified,
         IntegrityReason::FilesTampered,
         IntegrityMode::Full,
     );
@@ -221,7 +240,7 @@ fn format_manifest_section_sanitizes_and_truncates() {
     report.modified_count = 3;
     let section = format_manifest_section(&report);
     assert!(section.starts_with("\n[Integrity]\n"));
-    assert!(section.contains("Status: official_modified"));
+    assert!(section.contains("Status: mymaa_modified"));
     assert!(section.contains("resource/a b.json"));
     assert!(section.contains("... (2 more)"));
 }
@@ -298,7 +317,7 @@ fn non_recursive_site_packages_watcher_catches_hooks_without_wheel_false_positiv
         "2.7.1",
         true,
     );
-    assert_eq!(clean.status, IntegrityStatus::OfficialClean);
+    assert_eq!(clean.status, IntegrityStatus::MymaaClean);
 
     // Inject sitecustomize.py, evil.pth, and maapetit/config/evil.py -> all 3 must be caught!
     fs::write(root.join("python/Lib/site-packages/sitecustomize.py"), b"import evil
@@ -319,7 +338,7 @@ fn non_recursive_site_packages_watcher_catches_hooks_without_wheel_false_positiv
         "2.7.1",
         true,
     );
-    assert_eq!(tampered.status, IntegrityStatus::OfficialModified);
+    assert_eq!(tampered.status, IntegrityStatus::MymaaModified);
     assert!(tampered.extra_files.contains(&"python/Lib/site-packages/sitecustomize.py".to_string()));
     assert!(tampered.extra_files.contains(&"python/Lib/site-packages/evil.pth".to_string()));
     assert!(tampered.extra_files.contains(&"python/Lib/site-packages/maapetit/config/evil.py".to_string()));
@@ -346,7 +365,7 @@ fn full_check_pins_same_size_tier2_tamper_across_subsequent_fast_checks() {
         true,
         &HashSet::new(),
     );
-    assert_eq!(fast1.status, IntegrityStatus::OfficialClean);
+    assert_eq!(fast1.status, IntegrityStatus::MymaaClean);
 
     let (full, tier2_mod) = verify_directory_with_params_and_pinned(
         &dir,
@@ -357,7 +376,7 @@ fn full_check_pins_same_size_tier2_tamper_across_subsequent_fast_checks() {
         true,
         &HashSet::new(),
     );
-    assert_eq!(full.status, IntegrityStatus::OfficialModified);
+    assert_eq!(full.status, IntegrityStatus::MymaaModified);
     assert_eq!(full.modified_files, vec!["resource/image/a.png"]);
     {
         let mut guard = state.check_state.lock().unwrap();
@@ -375,10 +394,10 @@ fn full_check_pins_same_size_tier2_tamper_across_subsequent_fast_checks() {
         true,
         &pinned,
     );
-    assert_eq!(fast2.status, IntegrityStatus::OfficialModified);
+    assert_eq!(fast2.status, IntegrityStatus::MymaaModified);
     assert_eq!(fast2.modified_files, vec!["resource/image/a.png"]);
 
-    // Once restored, Fast check clears the pin and returns OfficialClean.
+    // Once restored, Fast check clears the pin and returns MymaaClean.
     fs::write(dir.join("resource/image/a.png"), b"PNGDATA1234").unwrap();
     let (fast3, tier2_mod3) = verify_directory_with_params_and_pinned(
         &dir,
@@ -389,7 +408,7 @@ fn full_check_pins_same_size_tier2_tamper_across_subsequent_fast_checks() {
         true,
         &pinned,
     );
-    assert_eq!(fast3.status, IntegrityStatus::OfficialClean);
+    assert_eq!(fast3.status, IntegrityStatus::MymaaClean);
     {
         let mut guard = state.check_state.lock().unwrap();
         IntegrityState::update_pinned_tier2(&mut guard, &fast3, tier2_mod3, IntegrityMode::Fast);
@@ -408,7 +427,7 @@ fn two_stage_startup_emits_second_event_only_when_full_changes_outcome() {
         match mode {
             IntegrityMode::Fast => (
                 IntegrityReport::simple(
-                    IntegrityStatus::OfficialClean,
+                    IntegrityStatus::MymaaClean,
                     IntegrityReason::Ok,
                     mode,
                 ),
@@ -416,7 +435,7 @@ fn two_stage_startup_emits_second_event_only_when_full_changes_outcome() {
             ),
             IntegrityMode::Full => (
                 IntegrityReport::simple(
-                    IntegrityStatus::OfficialModified,
+                    IntegrityStatus::MymaaModified,
                     IntegrityReason::FilesTampered,
                     mode,
                 ),
@@ -425,7 +444,7 @@ fn two_stage_startup_emits_second_event_only_when_full_changes_outcome() {
         }
     });
     assert_eq!(modes, vec![IntegrityMode::Fast, IntegrityMode::Full]);
-    assert_eq!(final_report.status, IntegrityStatus::OfficialModified);
+    assert_eq!(final_report.status, IntegrityStatus::MymaaModified);
     assert!(rx.try_recv().is_ok());
     assert!(rx.try_recv().is_ok());
     assert!(rx.try_recv().is_err());
@@ -466,7 +485,7 @@ fn missing_tier2_file_stays_pinned_against_same_size_tampered_restore() {
         false,
         &HashSet::new(),
     );
-    assert_eq!(full_report.status, IntegrityStatus::OfficialModified);
+    assert_eq!(full_report.status, IntegrityStatus::MymaaModified);
     assert!(full_report.missing_files.contains(&"resource/image/a.png".to_string()));
     assert!(tier2_flagged.contains("resource/image/a.png"));
     {
@@ -488,7 +507,7 @@ fn missing_tier2_file_stays_pinned_against_same_size_tampered_restore() {
             &guard.pinned_tier2_paths,
         )
     };
-    assert_eq!(fast_report.status, IntegrityStatus::OfficialModified);
+    assert_eq!(fast_report.status, IntegrityStatus::MymaaModified);
     assert!(fast_report.modified_files.contains(&"resource/image/a.png".to_string()));
 
     let _ = fs::remove_dir_all(&dir);
@@ -503,11 +522,11 @@ fn full_recheck_cooldown_and_export_reuse_are_deterministic() {
     let (r1, changed1) = state.check_full_with_policy_with(|| t0, FULL_RECHECK_COOLDOWN, true, true, |_| {
         runs += 1;
         (
-            IntegrityReport::simple(IntegrityStatus::OfficialClean, IntegrityReason::Ok, IntegrityMode::Full),
+            IntegrityReport::simple(IntegrityStatus::MymaaClean, IntegrityReason::Ok, IntegrityMode::Full),
             HashSet::new(),
         )
     });
-    assert_eq!(r1.status, IntegrityStatus::OfficialClean);
+    assert_eq!(r1.status, IntegrityStatus::MymaaClean);
     assert!(changed1);
     assert_eq!(runs, 1);
 
@@ -518,10 +537,10 @@ fn full_recheck_cooldown_and_export_reuse_are_deterministic() {
         true,
         |_| {
             runs += 1;
-            panic!("should reuse cached OfficialClean Full report within cooldown")
+            panic!("should reuse cached MymaaClean Full report within cooldown")
         },
     );
-    assert_eq!(r2.status, IntegrityStatus::OfficialClean);
+    assert_eq!(r2.status, IntegrityStatus::MymaaClean);
     assert!(!changed2);
     assert_eq!(runs, 1);
 
@@ -535,7 +554,7 @@ fn full_recheck_cooldown_and_export_reuse_are_deterministic() {
             panic!("should reuse cached Full report within export window")
         },
     );
-    assert_eq!(r3.status, IntegrityStatus::OfficialClean);
+    assert_eq!(r3.status, IntegrityStatus::MymaaClean);
     assert!(!changed3);
     assert_eq!(runs, 1);
 
@@ -548,7 +567,7 @@ fn full_recheck_cooldown_and_export_reuse_are_deterministic() {
             runs += 1;
             (
                 IntegrityReport::simple(
-                    IntegrityStatus::OfficialModified,
+                    IntegrityStatus::MymaaModified,
                     IntegrityReason::FilesTampered,
                     IntegrityMode::Full,
                 ),
@@ -556,11 +575,11 @@ fn full_recheck_cooldown_and_export_reuse_are_deterministic() {
             )
         },
     );
-    assert_eq!(r4.status, IntegrityStatus::OfficialModified);
+    assert_eq!(r4.status, IntegrityStatus::MymaaModified);
     assert!(changed4);
     assert_eq!(runs, 2);
 
-    // Explicit recheck right after OfficialModified is NOT throttled so user fixes verify immediately.
+    // Explicit recheck right after MymaaModified is NOT throttled so user fixes verify immediately.
     let (r4b, changed4b) = state.check_full_with_policy_with(
         || t0 + Duration::from_secs(7),
         FULL_RECHECK_COOLDOWN,
@@ -569,12 +588,12 @@ fn full_recheck_cooldown_and_export_reuse_are_deterministic() {
         |_| {
             runs += 1;
             (
-                IntegrityReport::simple(IntegrityStatus::OfficialClean, IntegrityReason::Ok, IntegrityMode::Full),
+                IntegrityReport::simple(IntegrityStatus::MymaaClean, IntegrityReason::Ok, IntegrityMode::Full),
                 HashSet::new(),
             )
         },
     );
-    assert_eq!(r4b.status, IntegrityStatus::OfficialClean);
+    assert_eq!(r4b.status, IntegrityStatus::MymaaClean);
     assert!(changed4b);
     assert_eq!(runs, 3);
 
@@ -586,7 +605,7 @@ fn full_recheck_cooldown_and_export_reuse_are_deterministic() {
         true,
         |_| panic!("should not run while lock is held"),
     );
-    assert_eq!(r5.status, IntegrityStatus::OfficialClean);
+    assert_eq!(r5.status, IntegrityStatus::MymaaClean);
     assert!(!changed5);
 
     assert!(is_safe_relative_symlink_target(Path::new("python/bin/python3"), "../lib/libpython.so"));
@@ -642,7 +661,7 @@ fn manifest_symlinks_verified_on_fast_and_full() {
         "2.7.1-maapetit.29",
         false,
     );
-    assert_eq!(clean.status, IntegrityStatus::OfficialClean);
+    assert_eq!(clean.status, IntegrityStatus::MymaaClean);
 
     fs::remove_file(dir.join("python/bin/python3")).unwrap();
     symlink("/bin/sh", dir.join("python/bin/python3")).unwrap();
@@ -654,7 +673,7 @@ fn manifest_symlinks_verified_on_fast_and_full() {
         "2.7.1-maapetit.29",
         false,
     );
-    assert_eq!(retargeted.status, IntegrityStatus::OfficialModified);
+    assert_eq!(retargeted.status, IntegrityStatus::MymaaModified);
     assert!(retargeted.modified_files.contains(&"python/bin/python3".to_string()));
 
     fs::remove_file(dir.join("python/bin/python3")).unwrap();
@@ -667,7 +686,7 @@ fn manifest_symlinks_verified_on_fast_and_full() {
         "2.7.1-maapetit.29",
         false,
     );
-    assert_eq!(replaced.status, IntegrityStatus::OfficialModified);
+    assert_eq!(replaced.status, IntegrityStatus::MymaaModified);
     assert!(replaced.modified_files.contains(&"python/bin/python3".to_string()));
 
     fs::remove_file(dir.join("python/bin/python3")).unwrap();
@@ -679,7 +698,7 @@ fn manifest_symlinks_verified_on_fast_and_full() {
         "2.7.1-maapetit.29",
         false,
     );
-    assert_eq!(missing.status, IntegrityStatus::OfficialModified);
+    assert_eq!(missing.status, IntegrityStatus::MymaaModified);
     assert!(missing.missing_files.contains(&"python/bin/python3".to_string()));
 
     let _ = fs::remove_dir_all(&dir);
@@ -712,14 +731,14 @@ fn dist_override_directory_flagged_when_present_and_ignored_when_absent() {
     fs::write(dir.join(SIGNATURE_FILENAME), sk.sign(&payload).as_ref()).unwrap();
 
     let clean = verify_directory_with_params(&dir, IntegrityMode::Fast, &pk, "windows-x86_64", "2.7.1-maapetit.29", false);
-    assert_eq!(clean.status, IntegrityStatus::OfficialClean);
+    assert_eq!(clean.status, IntegrityStatus::MymaaClean);
 
     fs::create_dir_all(dir.join("dist/assets")).unwrap();
     fs::write(dir.join("dist/index.html"), b"<html></html>").unwrap();
     fs::write(dir.join("dist/assets/evil.js"), b"alert(1)").unwrap();
 
     let modified = verify_directory_with_params(&dir, IntegrityMode::Fast, &pk, "windows-x86_64", "2.7.1-maapetit.29", false);
-    assert_eq!(modified.status, IntegrityStatus::OfficialModified);
+    assert_eq!(modified.status, IntegrityStatus::MymaaModified);
     assert!(modified.extra_files.contains(&"dist/index.html".to_string()));
     assert!(modified.extra_files.contains(&"dist/assets/evil.js".to_string()));
     let _ = fs::remove_dir_all(&dir);
@@ -729,7 +748,7 @@ fn dist_override_directory_flagged_when_present_and_ignored_when_absent() {
 fn recheck_waits_for_inflight_full_when_only_fast_cached() {
     let state = Arc::new(IntegrityState::new());
     *state.snapshot.write().unwrap() = Some(IntegrityReport::simple(
-        IntegrityStatus::OfficialClean,
+        IntegrityStatus::MymaaClean,
         IntegrityReason::Ok,
         IntegrityMode::Fast,
     ));
@@ -749,7 +768,7 @@ fn recheck_waits_for_inflight_full_when_only_fast_cached() {
     });
     rx.recv().unwrap();
     *state.snapshot.write().unwrap() = Some(IntegrityReport::simple(
-        IntegrityStatus::OfficialModified,
+        IntegrityStatus::MymaaModified,
         IntegrityReason::FilesTampered,
         IntegrityMode::Full,
     ));
@@ -757,7 +776,7 @@ fn recheck_waits_for_inflight_full_when_only_fast_cached() {
 
     let (report, changed) = worker.join().unwrap();
     assert_eq!(report.mode, IntegrityMode::Full.as_str());
-    assert_eq!(report.status, IntegrityStatus::OfficialModified);
+    assert_eq!(report.status, IntegrityStatus::MymaaModified);
     assert!(!changed);
 }
 
@@ -798,7 +817,7 @@ fn python_openssl_signed_manifest_verifies_in_rust() {
             "2.7.1-maapetit.29",
             false,
         );
-        assert_eq!(report.status, IntegrityStatus::OfficialClean);
+        assert_eq!(report.status, IntegrityStatus::MymaaClean);
         assert_eq!(report.reason, IntegrityReason::Ok);
     }
 
@@ -811,7 +830,7 @@ fn python_openssl_signed_manifest_verifies_in_rust() {
         "2.7.1-maapetit.29",
         false,
     );
-    assert_eq!(tampered.status, IntegrityStatus::OfficialModified);
+    assert_eq!(tampered.status, IntegrityStatus::MymaaModified);
     assert!(tampered.modified_files.contains(&"interface.json".to_string()));
     let _ = fs::remove_dir_all(&dir);
 }
@@ -861,7 +880,7 @@ fn watched_dir_flags_ntfs_junction_without_traversing_target() {
         "2.7.1",
         false,
     );
-    assert_eq!(report.status, IntegrityStatus::OfficialModified);
+    assert_eq!(report.status, IntegrityStatus::MymaaModified);
     assert!(report.extra_files.contains(&"tasks/ext_link".to_string()));
     assert!(report.extra_files.contains(&"tasks/loop_back".to_string()));
     assert!(

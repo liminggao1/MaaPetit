@@ -1524,7 +1524,7 @@ mod export_manifest_tests {
     #[test]
     fn manifest_includes_integrity_section() {
         let report: crate::integrity::IntegrityReport = serde_json::from_value(serde_json::json!({
-            "status": "official_modified", "reason": "files_tampered", "mode": "full",
+            "status": "mymaa_modified", "reason": "files_tampered", "mode": "full",
             "checkedAt": "2026-12-16T00:00:00Z", "modifiedCount": 1, "missingCount": 0, "extraCount": 0,
             "modifiedFiles": ["tasks/daily.json"], "missingFiles": [], "extraFiles": []
         })).unwrap();
@@ -1537,7 +1537,7 @@ mod export_manifest_tests {
             None,
             Some(&report),
         );
-        assert!(text.contains("[Integrity]") && text.contains("Status: official_modified"));
+        assert!(text.contains("[Integrity]") && text.contains("Status: mymaa_modified"));
         assert!(
             text.contains("Reason: files_tampered")
                 && text.contains("Changes: modified=1, missing=0, extra=0")

@@ -4974,17 +4974,17 @@ export default {
       unverified: '驗證異常',
     },
     status: {
-      officialClean: '官方原版（已驗證）',
+      mymaaClean: 'mymaa 自有建置（已驗證）',
       devBuild: '開發建置',
       checking: '正在驗證完整性...',
       unavailable: '無法取得完整性狀態',
     },
     banner: {
-      unofficial: '目前執行的是非官方建置版本（如自行編譯或社群衍生版）。依據 AGPL-3.0 授權你可以自由修改，但官方僅對原版發布提供技術支援。',
-      modified: '偵測到本機檔案與官方發布清單不一致（修改 {{modified}} 項、缺失 {{missing}} 項、新增 {{extra}} 項）。若非本人修改，建議核對來源；官方無法為已修改版本提供排查支援。',
-      missingFiles: '缺少完整性驗證檔案。若你下載的是官方發布包，請檢查是否解壓不完整或被防毒軟體誤刪。',
+      unofficial: '無法驗證 mymaa 的簽章或清單。請核對下載來源。',
+      modified: '檔案與 mymaa 簽章清單不一致（修改 {{modified}} 項、缺少 {{missing}} 項、新增 {{extra}} 項）。',
+      missingFiles: '缺少 mymaa 完整性清單或簽章。請確認是否已完整解壓縮。',
       mismatch: '完整性清單與目前用戶端版本或平台不符，通常由更新中斷或混用不同版本檔案導致。',
-      ioError: '讀取本機完整性驗證檔案失敗，請檢查目錄權限或重新解壓官方發布包。',
+      ioError: '無法讀取 mymaa 驗證檔案。請檢查資料夾權限。',
     },
     dialog: {
       details: '檢視詳情',
@@ -4999,7 +4999,7 @@ export default {
       copySummary: '複製摘要',
       copied: '已複製',
       recheck: '重新驗證',
-      officialReleases: '前往官方發布頁',
+      officialReleases: 'MaaPetit 上游發布頁',
     },
   },
   bag: {

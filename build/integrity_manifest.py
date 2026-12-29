@@ -553,20 +553,20 @@ def _parse_rust_u8(token: str) -> int:
     base = 0 if cleaned.lower().startswith(("0x", "0o", "0b")) else 10
     val = int(cleaned, base)
     if not 0 <= val <= 255:
-        raise RuntimeError(f"Out-of-range byte {val} in OFFICIAL_PUBLIC_KEY")
+        raise RuntimeError(f"Out-of-range byte {val} in MYMAA_PUBLIC_KEY")
     return val
 
 
 def parse_embedded_public_key(rust_file: Path = DEFAULT_INTEGRITY_RS) -> bytes:
-    """Parse `OFFICIAL_PUBLIC_KEY: [u8; 32]` from Rust source."""
+    """Parse `MYMAA_PUBLIC_KEY: [u8; 32]` from Rust source."""
     text = rust_file.read_text(encoding="utf-8")
     match = re.search(
-        r"const\s+OFFICIAL_PUBLIC_KEY\s*:\s*\[u8;\s*32\]\s*=\s*\[(.*?)\];",
+        r"const\s+MYMAA_PUBLIC_KEY\s*:\s*\[u8;\s*32\]\s*=\s*\[(.*?)\];",
         text,
         re.DOTALL,
     )
     if not match:
-        raise RuntimeError(f"Could not locate OFFICIAL_PUBLIC_KEY in {rust_file}")
+        raise RuntimeError(f"Could not locate MYMAA_PUBLIC_KEY in {rust_file}")
     body = re.sub(r"/\*.*?\*/", "", match.group(1), flags=re.DOTALL)
     body = re.sub(r"//[^\n]*", "", body).strip()
     repeat_match = re.fullmatch(r"(0[xX][0-9a-fA-F_]+|0[oO][0-7_]+|0[bB][01_]+|[0-9_]+)(?:_*u8)?\s*;\s*32", body)
@@ -575,7 +575,7 @@ def parse_embedded_public_key(rust_file: Path = DEFAULT_INTEGRITY_RS) -> bytes:
     tokens = [tok.strip() for tok in body.split(",") if tok.strip()]
     if len(tokens) != 32:
         raise RuntimeError(
-            f"Expected 32 bytes in OFFICIAL_PUBLIC_KEY in {rust_file}, found {len(tokens)}"
+            f"Expected 32 bytes in MYMAA_PUBLIC_KEY in {rust_file}, found {len(tokens)}"
         )
     return bytes(_parse_rust_u8(tok) for tok in tokens)
 
@@ -618,18 +618,18 @@ def verify_signing_key_matches_embedded(
     integrity_rs_path: Path | None = None,
     openssl_bin: str | None = None,
 ) -> None:
-    """Fail closed if OFFICIAL_PUBLIC_KEY is all-zero or does not match the signing private key."""
+    """Fail closed if MYMAA_PUBLIC_KEY is all-zero or does not match the signing private key."""
     rust_file = integrity_rs_path or DEFAULT_INTEGRITY_RS
     embedded = parse_embedded_public_key(rust_file)
     if embedded == bytes(32):
         raise RuntimeError(
-            f"Refusing to sign release while OFFICIAL_PUBLIC_KEY in {rust_file} is the all-zero placeholder."
+            f"Refusing to sign release while MYMAA_PUBLIC_KEY in {rust_file} is the all-zero placeholder."
         )
     derived = derive_ed25519_public_key(key_pem, openssl_bin=openssl_bin)
     if derived != embedded:
         raise RuntimeError(
             f"Signing key public key ({derived.hex()[:16]}...) does not match "
-            f"OFFICIAL_PUBLIC_KEY ({embedded.hex()[:16]}...) in {rust_file}."
+            f"MYMAA_PUBLIC_KEY ({embedded.hex()[:16]}...) in {rust_file}."
         )
 
 
