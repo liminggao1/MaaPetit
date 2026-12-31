@@ -131,6 +131,8 @@ fn resolve_web_settings(cli: &Cli, config: &serde_json::Value) -> WebSettings {
         enabled: !cli.no_web,
         port: cli.port.unwrap_or(desktop.port),
         allow_lan: cli.allow_lan,
+        public_origin: desktop.public_origin,
+        public_origin_source: desktop.public_origin_source,
     }
 }
 
@@ -395,6 +397,8 @@ mod tests {
                 enabled: true,
                 port: maapetit_web::DEFAULT_PORT,
                 allow_lan: false,
+                public_origin: None,
+                public_origin_source: "none",
             }
         );
     }
@@ -417,6 +421,8 @@ mod tests {
                 enabled: true,
                 port: 18080,
                 allow_lan: false,
+                public_origin: None,
+                public_origin_source: "none",
             }
         );
     }
@@ -438,6 +444,8 @@ mod tests {
                 enabled: false,
                 port: 19876,
                 allow_lan: true,
+                public_origin: None,
+                public_origin_source: "none",
             }
         );
     }

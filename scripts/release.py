@@ -518,10 +518,19 @@ def collect_dependency_licenses(output: Path):
     print(f"Preserved license files for {len(index)} installed JS/Rust dependencies.", flush=True)
 
 
-# Repo files outside client/ embedded into mymaa.exe via Rust include_str!() at build time.
+# Files outside client/ embedded into mymaa.exe via include_str!() or bundled with the frontend.
 CLIENT_EMBEDDED_INPUTS = (
+    "build/resource-packs/living-icons.json",
     "build/update-mirrors.json",
+    "resource/data/bag_items.json",
+    "resource/data/cuisine_proficiency.json",
+    "resource/data/cuisine_recipes.json",
+    "resource/data/cuisine_renamed.json",
     "resource/data/diagnostic_images.json",
+    "resource/data/ingredient_kinds.json",
+    "resource/data/item_places.json",
+    "resource/data/living_items.json",
+    "resource/data/material_prices.json",
     "src/maapetit/agent/no_catch_minutes.json",
 )
 
