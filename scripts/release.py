@@ -836,20 +836,25 @@ def package(executable: Path, *, client_cache: Path | None = None, save_cache: P
         out = ROOT / "artifacts"
         prefix = "mymaa-signed" if local_mymaa else "MaaPetit"
         binary_zip = out / f"{prefix}-v{version}-win-x86_64.zip"
-        source_zip = out / f"{prefix}-v{version}-source.zip"
         write_zip(binary_zip, release_files, stage)
-        write_zip(source_zip, files, ROOT)
-        packages = [binary_zip, source_zip]
+        print(f"Release package: {binary_zip}", flush=True)
         installer_exe = out / f"{prefix}-v{version}-win-x86_64-setup.exe"
         if compiler is not None:
-            packages.append(build_installer(stage, version, installer_exe, makensis_path=compiler))
+            build_installer(stage, version, installer_exe, makensis_path=compiler)
         else:
-            print("Installer skipped (--installer skip or NSIS unavailable); portable and source archives are unchanged.", flush=True)
+            print("Installer skipped (--installer skip or NSIS unavailable).", flush=True)
             # Do not accidentally upload a stale installer from a prior package run.
             installer_exe.unlink(missing_ok=True)
+        if local_mymaa:
+            return
+        source_zip = out / f"{prefix}-v{version}-source.zip"
+        write_zip(source_zip, files, ROOT)
+        packages = [binary_zip, source_zip]
+        if compiler is not None:
+            packages.append(installer_exe)
         checksum_path = out / f"{prefix}-v{version}-SHA256SUMS.txt"
         checksum_path.write_text("".join(f"{sha256(path)}  {path.name}\n" for path in packages), encoding="utf-8")
-        print(f"Release package: {binary_zip}\nCorresponding source: {source_zip}\nChecksums: {checksum_path}", flush=True)
+        print(f"Corresponding source: {source_zip}\nChecksums: {checksum_path}", flush=True)
     finally:
         if stage.exists():
             shutil.rmtree(stage, ignore_errors=True)
