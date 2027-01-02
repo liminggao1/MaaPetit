@@ -27,7 +27,7 @@ import { loadExternalNotificationSettings, serializeExternalNotificationSettings
 import { DEFAULT_LOG_RETENTION_DAYS, resolveLogRetentionPolicy } from '@/utils/storagePolicy';
 import { clampBackgroundBlur } from '@/utils/wallpaper';
 import { patchWebUIAppearance, patchWebUILayout, type WebUIAppearance, type WebUILayout } from './appearanceStorage';
-import { isTelemetryBlockedByBuild } from './telemetrySwitch';
+import { hasValidTelemetryConsent, isTelemetryBlockedByBuild, normalizeTelemetryConsent } from './telemetrySwitch';
 
 /** Each browser keeps these itself (`appearanceStorage.ts`), as it need not look like the program on the desktop. What the host has of them stays as it is */
 type Own<Key> = Key extends keyof WebUIAppearance ? { own: 'appearance' } : Key extends keyof WebUILayout ? { own: 'layout' } : { own?: never };
@@ -79,6 +79,8 @@ export const SAVED_AS_IS = {
   preflightAcks: { fallback: [] },
   // Whoever is new gets F9 for the dialogue too, a file without any key does not
   hotkeys: { fallback: { startTasks: 'F10', stopTasks: 'F11', globalEnabled: false }, first: defaultHotkeySettings },
+  scanMultiFrame: { fallback: true },
+  scanOverlay: { fallback: true },
   tcpCompatMode: { fallback: false },
   explorationEnabled: { fallback: false },
   webServerEnabled: { fallback: false },
@@ -162,6 +164,14 @@ export const SAVED_OTHERWISE = {
     write: (winterSnowEnabled, { hosts }) => ({ winterSnowEnabled: hosts ? hosts.winterSnowEnabled : winterSnowEnabled }),
     own: 'appearance',
   }),
+  // Like snowfall, this effect is local to each browser and independent of the desktop.
+  creatureRadiantEffects: otherwise({
+    keys: ['creatureRadiantEffects'],
+    first: true,
+    read: ({ saved, appearance, browser }) => (browser ? appearance : saved)?.creatureRadiantEffects !== false,
+    write: (creatureRadiantEffects, { hosts }) => ({ creatureRadiantEffects: hosts ? hosts.creatureRadiantEffects : creatureRadiantEffects }),
+    own: 'appearance',
+  }),
   // The market was chosen once, and now goes by the server of the game
   gameServer: otherwise<GameServer, 'gameServer' | 'aggregatorSource'>({
     keys: ['gameServer', 'aggregatorSource'],
@@ -182,23 +192,37 @@ export const SAVED_OTHERWISE = {
     read: (reading) => retention(reading).logRetentionConfigured,
     write: (logRetentionConfigured) => ({ logRetentionConfigured }),
   }),
+  telemetryConsent: otherwise<AppSettings['telemetryConsent'], 'telemetryConsent'>({
+    keys: ['telemetryConsent'],
+    first: undefined,
+    read: ({ saved }) => normalizeTelemetryConsent(saved.telemetryConsent),
+    write: (telemetryConsent) => ({ telemetryConsent }),
+  }),
   helpImproveSoftware: otherwise({
     keys: ['helpImproveSoftware'],
-    first: true,
-    read: (reading) => mayReport(reading) && (reading.saved.helpImproveSoftware ?? true),
+    first: false,
+    read: (reading) =>
+      mayReport(reading) &&
+      hasValidTelemetryConsent(reading.saved.telemetryConsent) &&
+      reading.saved.helpImproveSoftware === true,
     write: (helpImproveSoftware) => ({ helpImproveSoftware }),
   }),
-  // It had no switch of its own at first, and whoever had turned the other one off meant both
   helpImproveUsageTelemetry: otherwise({
     keys: ['helpImproveUsageTelemetry'],
-    first: true,
-    read: (reading) => mayReport(reading) && (reading.saved.helpImproveUsageTelemetry ?? reading.saved.helpImproveCoastalSamples ?? true),
+    first: false,
+    read: (reading) =>
+      mayReport(reading) &&
+      hasValidTelemetryConsent(reading.saved.telemetryConsent) &&
+      reading.saved.helpImproveUsageTelemetry === true,
     write: (helpImproveUsageTelemetry) => ({ helpImproveUsageTelemetry }),
   }),
   helpImproveCoastalSamples: otherwise({
     keys: ['helpImproveCoastalSamples'],
-    first: true,
-    read: (reading) => mayReport(reading) && (reading.saved.helpImproveCoastalSamples ?? true),
+    first: false,
+    read: (reading) =>
+      mayReport(reading) &&
+      hasValidTelemetryConsent(reading.saved.telemetryConsent) &&
+      reading.saved.helpImproveCoastalSamples === true,
     write: (helpImproveCoastalSamples) => ({ helpImproveCoastalSamples }),
   }),
   explorationSettings: otherwise({

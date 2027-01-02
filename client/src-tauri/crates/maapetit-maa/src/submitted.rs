@@ -85,14 +85,14 @@ const ORDINARY: &[BuiltinTask] = &[
     BuiltinTask {
         key: "cooking_inventory_scan_next",
         entry: "MaaPetit_CookingInventoryScanNext",
-        zh: "扫描料理库存（重构版）",
-        en: "Scan Cooking Inventory (Refactored)",
+        zh: "扫描料理库存",
+        en: "Scan Cooking Inventory",
     },
     BuiltinTask {
         key: "cooking_recipe_scan_next",
         entry: "MaaPetit_CookingRecipeScanNext",
-        zh: "扫描料理菜谱（重构版）",
-        en: "Scan Cooking Recipes (Refactored)",
+        zh: "扫描料理菜谱",
+        en: "Scan Cooking Recipes",
     },
     BuiltinTask {
         key: "shop_bulk_buy",
@@ -103,8 +103,8 @@ const ORDINARY: &[BuiltinTask] = &[
     BuiltinTask {
         key: "custom_movement",
         entry: "MaaPetit_CustomMovement",
-        zh: "自定义移动",
-        en: "Custom Movement",
+        zh: "自定义行动",
+        en: "Custom Actions",
     },
     BuiltinTask {
         key: crate::FishingScene::Coast.task_name(),
@@ -225,7 +225,7 @@ impl BuiltinTask {
 }
 
 /// Native IDs are only meaningful within their owning submission.
-#[derive(Default)]
+#[derive(Clone, Default)]
 pub struct SubmittedJobs(HashMap<i64, Option<(usize, Option<BuiltinTask>)>>);
 
 impl SubmittedJobs {

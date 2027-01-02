@@ -5,10 +5,11 @@ import { craftsFromStock } from '@/records/crafts';
 import { craftProfit } from '@/catalog/craftProfit';
 import { dishesFromStock } from '@/records/recipeStatus';
 import { entryOf, heldCount, type Inventory } from '@/records/inventory';
-import { possibleLikes, type GiftLike, type GiftUnlockHint, type GiftSupply, type HeldGift, type MadeGift, type Receiver } from './giftPlan';
+import { namedFavorite, observedOverlap, opinionsOf, possibleLikes, type GiftLike, type GiftUnlockHint, type GiftSupply, type HeldGift, type MadeGift, type Receiver } from './giftPlan';
 import { giftPrice } from '@/catalog/handbookGiftItems';
 import { giftPreferenceItems } from '@/catalog/handbookGiftTags';
-import type { neighbors } from '@/catalog/handbookNeighbors';
+import { estimateGiftBond, type GiftBond } from '@/catalog/giftBond';
+import { neighborById, type neighbors } from '@/catalog/handbookNeighbors';
 import type { LivingItem } from '@/catalog/livingCatalog';
 import type { LivingEntries } from '@/catalog/livingLookup';
 import { getMaterialById, getMaterialSellPrice } from '@/catalog/materialPrices';
@@ -28,7 +29,7 @@ function itemsOf(gift: Gift, neighborId: string, living: LivingEntries): Pick<Gi
 }
 
 /** 一位友邻，按资料页的顺序。没有喜好记录的不知道哪些是新的，都当作已解锁，不说成能发现；有记录但这一条没记过的是不一定 */
-export function giftReceiver(neighbor: Neighbor, found: FoundGifts | undefined, living: LivingEntries, skipped: ReadonlySet<string> = NONE): Receiver {
+function preferencesOf(neighbor: Neighbor, found: FoundGifts | undefined, living: LivingEntries, skipped: ReadonlySet<string> = NONE): Receiver {
   const entries = (reaction: GiftReaction) => neighbor.gifts[reaction].map((gift) => {
     const state = found ? foundState(found, reaction, gift) : 'found';
     return { key: giftKey(gift), name: gift.name, found: state === 'found', unsure: state === 'unknown', ...itemsOf(gift, neighbor.id, living) };
@@ -41,9 +42,69 @@ export function giftReceiver(neighbor: Neighbor, found: FoundGifts | undefined, 
   };
 }
 
+/** 只取不随账号变化的匹配结果。缓存跟随两份图鉴；切换账号时不复用库存、解锁或送礼记录。 */
+interface GiftEstimates {
+  bonds: ReadonlyMap<string, GiftBond>;
+  dislikes: ReadonlySet<string>;
+}
+
+const estimatesByCatalog = new WeakMap<LivingEntries, Map<string, GiftEstimates>>();
+const emptyEstimates: GiftEstimates = { bonds: new Map(), dislikes: new Set() };
+
+function estimates(neighborId: string, living: LivingEntries, preferences?: Receiver): GiftEstimates {
+  const neighbor = neighborById.get(neighborId);
+  if (!neighbor || !living.size) return emptyEstimates;
+  let cache = estimatesByCatalog.get(living);
+  if (!cache) {
+    cache = new Map();
+    estimatesByCatalog.set(living, cache);
+  }
+  const previous = cache.get(neighborId);
+  if (previous) return previous;
+
+  const receiver = preferences ?? preferencesOf(neighbor, undefined, living);
+  const bonds = new Map<string, GiftBond>();
+  const dislikes = new Set<string>();
+  for (const [name, opinion] of opinionsOf(receiver)) {
+    if (opinion === 'both') bonds.set(name, { points: null, basis: 'conflict' });
+    if (opinion === 'dislikes') dislikes.add(name);
+    if (opinion !== 'likes') continue;
+    const match = possibleLikes(receiver.likes, name).find(like => like.items.has(name));
+    if (match) bonds.set(name, estimateGiftBond(neighborId, name, match.reaction, living.get(name)));
+  }
+  const result = { bonds, dislikes };
+  cache.set(neighborId, result);
+  return result;
+}
+
+export function giftReceiver(neighbor: Neighbor, found: FoundGifts | undefined, living: LivingEntries, skipped: ReadonlySet<string> = NONE): Receiver {
+  const receiver = preferencesOf(neighbor, found, living, skipped);
+  return { ...receiver, bonds: estimates(neighbor.id, living, receiver).bonds };
+}
+
+export const giftBonds = (neighborId: string, living: LivingEntries) => estimates(neighborId, living).bonds;
+
+export function giftResponse(neighborId: string, name: string, living: LivingEntries) {
+  const { bonds, dislikes } = estimates(neighborId, living);
+  return dislikes.has(name) ? 'dislike' : bonds.get(name);
+}
+
+/**
+ * The handbook already gives the actual gift ID, including the neighbor's version of an outfit.
+ * Only the confirmed presence of the item earns a badge. A previous count does not establish availability.
+ */
+export function orderLovedGifts(gifts: readonly Gift[], bonds: ReadonlyMap<string, GiftBond>, inventory: Inventory | null) {
+  return gifts.map(gift => {
+    const id = gift.itemId === undefined ? null : String(gift.itemId);
+    const stocked = id !== null && heldCount(inventory, id).known > 0;
+    const entry = id && stocked ? entryOf(inventory, id) : null;
+    return { gift, entry, stocked, points: bonds.get(gift.name)?.points ?? -1 };
+  }).sort((a, b) => Number(b.stocked) - Number(a.stocked) || b.points - a.points);
+}
+
 export type PreferenceStock = Pick<GiftStock, 'inventory' | 'living'> & { ids: BackpackItemIds | null };
 
-/** 实测只改变清单的第一排序条件。仍保留多重匹配提示，不改变自动推荐。 */
+/** 实测只改变清单的第一排序条件，仍保留多重匹配提示。 */
 function unlockRank(hint: GiftUnlockHint | undefined) {
   if (hint?.kind === 'clear') return 0;
   if (hint?.kind === 'inferred') return 1;
@@ -58,7 +119,8 @@ export function orderPreferenceItems(
 ) {
   return items.map(name => {
     const item = living.get(name);
-    const plain = ids?.get(name);
+    // Until both catalogs arrive a player's outfit must never stand in for the gift.
+    const plain = living.size ? ids?.get(name) : undefined;
     const id = plain === undefined ? undefined : givenId(plain, item);
     const hint = hints?.get(name);
     return {
@@ -148,16 +210,20 @@ const moneyNeeded = ({ glenn = Infinity, neighborPrice = Infinity }: LivingItem,
  * 确定还没解锁、只有服饰能解锁的喜好（拖鞋、连衣裙、点名的几件），背包里又没有友邻版：先要有普通款，友邻衣橱才会刷出友邻版。
  * 每条挑一件：先看送出去会不会算成别的（`possibleLikes`），一定会的不列；再是已经有普通款的，最后是花得最少的
  */
-export function outfitsToPrepare({ likes, dislikes }: Receiver, { bag }: GiftSupply, living: LivingEntries, owned: ReadonlySet<string>): OutfitToPrepare[] {
+export function outfitsToPrepare({ id, likes, dislikes }: Receiver, { bag }: GiftSupply, living: LivingEntries, owned: ReadonlySet<string>): OutfitToPrepare[] {
   return likes.flatMap((like) => {
     const { name, found, unsure, items, inferred } = like;
     if (found || unsure || inferred.size || [...items].some((item) => living.get(item)?.catalog.id !== 'clothing')) return [];
     const has = (item: LivingItem) => owned.has(String(item.id));
     const outfits = [...items].flatMap((outfit) => {
       const possible = possibleLikes(likes, outfit);
-      if (!possible.includes(like) || dislikes.some((dislike) => dislike.items.has(outfit))) return [];
+      if (!possible.includes(like)) return [];
+      if (!namedFavorite(likes, outfit) && dislikes.some(dislike => dislike.items.has(outfit))) return [];
+      const seen = observedOverlap(id, outfit, possible);
+      if (seen?.other === like) return [];
       const { item } = living.get(outfit)!;
-      return [{ item, held: bag.has(outfit), doubtful: possible.length > 1, owned: has(item), cost: moneyNeeded(item, has(item)) }];
+      const doubtful = possible.length > 1 && seen?.credited !== like;
+      return [{ item, held: bag.has(outfit), doubtful, owned: has(item), cost: moneyNeeded(item, has(item)) }];
     });
     if (outfits.some(({ held, doubtful }) => held && !doubtful)) return [];
     const [best] = outfits.filter(({ held }) => !held).sort((a, b) => Number(a.doubtful) - Number(b.doubtful) || Number(b.owned) - Number(a.owned)

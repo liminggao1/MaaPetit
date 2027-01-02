@@ -203,6 +203,10 @@ class PondFishing(ABC):
             controller=getattr(rt, "controller", None),
         )
 
+    def skip_out_of_range(self, fish):
+        until = lake.task_time.monotonic() + lake.SKIP_ZONE_OUT_OF_RANGE_TTL_S
+        self.skip.append((fish.cx, fish.cy, until))
+
     def equip(self):
         if (
             lake._ensure_inland_rod_ready(self.rt, self.adapter, self.fv, self.count)
@@ -249,6 +253,9 @@ class PondFishing(ABC):
             bank_aware=self.strategy.key == "adaptive_flick",
         )
 
+    def keep_fish_confidence(self, peak_contrast: float, is_gold: bool) -> bool:
+        return True
+
     def cast_candidates(self, hits, reach):
         candidates = lake.filter_castable_inland_fishes(
             hits,
@@ -260,10 +267,16 @@ class PondFishing(ABC):
         )
         return [f for f in candidates if self.ready_to_cast(f, reach)]
 
+    min_water_px = 2500
+
+    def school_water(self, frame):
+        """Return a usable water mask before running the fish detector."""
+        seg = self.segment(frame)
+        return seg.water_mask if seg is not None and seg.water_px >= self.min_water_px else None
+
     def observe_school(self, frame, *, check_margin=False, water=None):
         if water is None:
-            seg = self.segment(frame)
-            water = seg.water_mask if seg is not None and seg.water_px >= 2500 else None
+            water = self.school_water(frame)
         self.observed_frame = frame
         self.observed_generation = self.adapter.generation
         self.observed_water = water
@@ -279,6 +292,11 @@ class PondFishing(ABC):
             if self.need_margin(detected, check_margin)
             else []
         )
+        extra = [
+            d
+            for d in extra
+            if self.keep_fish_confidence(round(d.confidence * 100, 1), d.is_gold)
+        ]
         if extra:
             self.route.event(
                 f"edge_hints loc={[(int(d.cx), int(d.cy), round(d.confidence, 2)) for d in extra]}"
@@ -600,14 +618,7 @@ class PondFishing(ABC):
             else:
                 failures += 1
                 if result.status == "retry_route":
-                    self.skip.append(
-                        (
-                            fish.cx,
-                            fish.cy,
-                            lake.task_time.monotonic()
-                            + lake.SKIP_ZONE_OUT_OF_RANGE_TTL_S,
-                        )
-                    )
+                    self.skip_out_of_range(fish)
                 self.rt.sleep(0.19)
             if pond_limit_reached(self):
                 return True

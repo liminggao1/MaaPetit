@@ -1,3 +1,4 @@
+import type { GiftUnlockHint } from '@/records/giftPlan';
 import { useGiftPreferences } from './useGiftPreferences';
 import { useTranslation } from 'react-i18next';
 import { daysUntilBirthday, handbookName, hasNeighborText, neighborBondUnlock, neighborText } from '@/catalog/gameNames';
@@ -32,7 +33,7 @@ interface DetailProps {
 }
 
 export function NeighborDetail({
-  open, isPage, neighbor, known: { met, certain }, language, onSelect, onToggle, onJumpToRecipe, onJumpToStarsea, onSearchAggregator,
+  open, isPage, neighbor, known: { met }, language, onSelect, onToggle, onJumpToRecipe, onJumpToStarsea, onSearchAggregator,
 }: DetailProps) {
   const { t } = useTranslation();
   const living = useLivingEntries(open);
@@ -52,6 +53,7 @@ export function NeighborDetail({
   const friend = neighbor.friendId ? neighborById.get(neighbor.friendId) : undefined;
   const birthday = daysUntilBirthday(neighbor.birthday.month, neighbor.birthday.day);
 
+  const opener = (name: string, hint?: GiftUnlockHint) => openGift(name, neighbor.id, hint);
   const detailContent = (
     <div className="space-y-4">
       <HandbookHero
@@ -65,17 +67,15 @@ export function NeighborDetail({
             .join(' · ')}
         </p>
         {playerNicknames.length > 0 && <p className="text-sm text-text-secondary">{playerNicknames.join(' · ')}</p>}
-        {certain.has(neighbor.id) ? <p className="text-sm text-text-secondary">{t('handbook.met')}</p> : (
-          <button
-            type="button"
-            onClick={() => onToggle(neighbor.id)}
-            aria-pressed={isMarked(met, neighbor.id) ?? undefined}
-            disabled={!met}
-            className={handbookControl}
-          >
-            {t(isMarked(met, neighbor.id) ? 'handbook.met' : 'handbook.markMet')}
-          </button>
-        )}
+        <button
+          type="button"
+          onClick={() => onToggle(neighbor.id)}
+          aria-pressed={isMarked(met, neighbor.id) ?? undefined}
+          disabled={!met}
+          className={handbookControl}
+        >
+          {t(isMarked(met, neighbor.id) ? 'handbook.met' : 'handbook.markMet')}
+        </button>
       </HandbookHero>
 
       <HandbookSection
@@ -92,7 +92,7 @@ export function NeighborDetail({
           living={living}
           tagLabel={nt}
           itemLabel={itemLabel}
-          opener={openGift}
+          opener={opener}
           {...controls}
         />
         <p className="text-xs text-text-secondary" data-gift-rule>{t('handbook.giftRuleOrder')}</p>
@@ -213,7 +213,7 @@ export function NeighborDetail({
           {detailContent}
         </DialogFrame>
       ) : detailContent}
-      {tagPeek(living, itemLabel, openGift, Boolean(onSearchAggregator), nt)}
+      {tagPeek(living, itemLabel, opener, Boolean(onSearchAggregator), nt)}
       {peeks}
     </>
   );

@@ -22,7 +22,7 @@ function settingsKeys(desktop: boolean, windows: boolean, inSeason: boolean): Re
     appearance: [
       'settings.theme', 'settings.accentColor', 'settings.backgroundImage',
       ...(inSeason ? ['settings.winterSnow'] : []),
-      'settings.interfaceMotionEnabled',
+      'settings.interfaceMotionEnabled', 'settings.creatureRadiantEffects',
       ...(desktop ? ['settings.uiScale'] : []),
     ],
     startup: [
@@ -44,7 +44,7 @@ function settingsKeys(desktop: boolean, windows: boolean, inSeason: boolean): Re
       ] : []),
     ],
     'game-engine': [
-      'settings.cards.displayAndCapture', 'settings.cards.engineAndCompat', 'debug.tcpCompatMode',
+      'settings.cards.displayAndCapture', 'settings.cards.engineAndCompat', 'settings.scanMultiFrame', 'settings.scanOverlay', 'debug.tcpCompatMode',
       ...(windows ? ['settings.hdrCapture', 'settings.hdrBrightness', 'settings.win32CaptureCompatibility', 'settings.releaseWindowWhenIdle'] : []),
     ],
     'task-runtime': [],
@@ -69,8 +69,14 @@ function settingsKeys(desktop: boolean, windows: boolean, inSeason: boolean): Re
     privacy: [
       ...(windows ? ['settings.cards.screenPrivacy'] : []),
       ...(desktop && windows ? ['settings.overlayAntiCapture', 'settings.debugOverlayAntiCapture'] : []),
-      'settings.helpImproveSoftware',
-      'settings.helpImproveDiagnostics', 'settings.helpImproveUsageTelemetry', 'settings.helpImproveCoastalSamples',
+      ...(desktop
+        ? [
+            'settings.helpImproveSoftware',
+            'settings.helpImproveDiagnostics',
+            'settings.helpImproveUsageTelemetry',
+            'settings.helpImproveCoastalSamples',
+          ]
+        : []),
     ],
     logs: [
       'settings.cards.logsManagement', 'settings.cards.cacheCleanup', 'debug.storageLogs', 'debug.storageCache', 'debug.exportLogs',
