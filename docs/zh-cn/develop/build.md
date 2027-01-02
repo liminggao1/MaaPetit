@@ -2,7 +2,7 @@
 
 本文说明 MaaPetit 的本地开发调试入口、Windows/Linux 构建环境准备、`scripts/build.ps1` 打包动作、锁定依赖与许可证打包规则。GitHub Actions 自动发版、增量补丁生成与多线路镜像同步流程见 [测试、CI 与发布](testing-and-ci.md)。
 
-本分支的 Windows 桌面端为 `mymaa.exe`，无头服务为 `mymaad.exe`。桌面标题、安装程序和快捷方式显示为 `mymaa`。上游发布包使用不同的文件名。更新时请拉取源码后重新构建，并解压到独立目录。
+本分支的 Windows 桌面端为 `mymaa.exe`，无头服务为 `mymaad.exe`。桌面标题、安装程序和快捷方式显示为 `mymaa`。上游发布包使用不同的文件名。升级时请先退出程序，运行新版安装器，选择原程序目录。安装器会替换程序目录中的 Python 环境，清理旧版 `MaaPetit.exe` 和 `maapetitd.exe`，保留配置与缓存。
 
 ### 智能体的库存库
 
@@ -283,7 +283,7 @@ uv run python scripts/optimize_onnx_models.py --check
 正式打包（scripts/release.py、scripts/release_macos.py、scripts/package_linux.py）会在 staging 目录生成 integrity-manifest.json，记录 Tier 1（启动与跑任务前必算 SHA-256 的核心文件）、Tier 2（其余静态出厂文件）以及防注入的 watched_dirs，随后用 Ed25519 私钥签出 integrity-manifest.sig。客户端离线验签，只提示、不阻断启动或任务。
 
 - 签名需要 OpenSSL 3：脚本依次尝试 OPENSSL_BIN、openssl、/opt/homebrew/opt/openssl@3/bin/openssl 等路径；macOS 自带的 LibreSSL 不支持 Ed25519 的 pkeyutl -rawin。
-- 在这台 Windows 签名机上，运行 `./scripts/package-mymaa.ps1 -InstallerMode Skip` 重新编译并仅生成 `artifacts/mymaa-signed-v<版本>-win-x86_64.zip`。本地 mymaa 打包保留包内完整性清单和签名，不另生成源码包或 SHA256SUMS 文本文件。脚本使用当前账户通过 DPAPI 保护的 `%LOCALAPPDATA%\mymaa\signing\integrity.dpapi`，找不到密钥或密钥不匹配时会停止。不要将密钥加入仓库或分发包。仅复制这个加密文件不能保证在重装系统后恢复签名能力。
+- 在 Windows 签名机上运行 `./scripts/package-mymaa.ps1` 默认仅生成 `artifacts/mymaa-signed-v<版本>-win-x86_64-setup.exe`（需要 NSIS 3）。添加 `-InstallerMode Skip` 可改为仅生成便携 ZIP。本地 mymaa 打包保留包内完整性清单和签名，不另生成源码包或 SHA256SUMS 文本文件。脚本使用当前账户通过 DPAPI 保护的 `%LOCALAPPDATA%\mymaa\signing\integrity.dpapi`，找不到密钥或密钥不匹配时会停止。不要将密钥加入仓库或分发包。仅复制这个加密文件不能保证在重装系统后恢复签名能力。
 - 客户端使用 `MYMAA_PUBLIC_KEY` 验证 mymaa 清单，校验通过显示 `mymaa_clean`，文件有变动显示 `mymaa_modified`。此签名仅用于 mymaa 文件完整性校验，不代表 MaaPetit 官方发布或 Windows 发布者认证。
 - 在 PowerShell 中将 `$env:MYMAA_VERIFY_DIR` 设为刚解压的绝对路径，运行 `cargo test --manifest-path client/src-tauri/Cargo.toml --locked -p maapetit-core --lib verify_mymaa_package -- --ignored`，可复测快速和完整校验。
 - 未配置 secret 时打包脚本跳过签名并打印警告，构建不会失败；公钥仍为全 0 占位时，客户端会把发布包判为 unofficial_build。上游仓库正式发版工作流已默认启用 MAAPETIT_REQUIRE_INTEGRITY_SIGNATURE=1，缺签名会直接失败（本地或 fork 构建未设置时跳过签名并告警）。

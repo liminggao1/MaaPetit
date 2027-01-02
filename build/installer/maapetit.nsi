@@ -44,8 +44,8 @@ LangString StartMenu ${LANG_SIMPCHINESE} "开始菜单快捷方式"
 LangString StartMenu ${LANG_ENGLISH} "Start menu shortcut"
 LangString Desktop ${LANG_SIMPCHINESE} "桌面快捷方式"
 LangString Desktop ${LANG_ENGLISH} "Desktop shortcut"
-LangString Running ${LANG_SIMPCHINESE} "mymaa.exe、mymaad.exe 或内置 Python 正在运行。请先关闭程序，再继续安装或卸载。"
-LangString Running ${LANG_ENGLISH} "mymaa.exe, mymaad.exe or the embedded Python runtime is running. Close it before installing or uninstalling."
+LangString Running ${LANG_SIMPCHINESE} "mymaa、MaaPetit、后台服务或内置 Python 正在运行。请先关闭程序，再继续安装或卸载。"
+LangString Running ${LANG_ENGLISH} "mymaa, MaaPetit, a background service or the embedded Python runtime is running. Close it before installing or uninstalling."
 LangString InvalidPath ${LANG_SIMPCHINESE} "请选择独立的用户可写目录。不能使用磁盘根目录、系统临时目录或 Program Files。"
 LangString InvalidPath ${LANG_ENGLISH} "Choose a separate writable user folder, outside drive roots, Temp and Program Files."
 LangString KeepData ${LANG_SIMPCHINESE} "是否同时删除本目录中的配置、缓存、日志、诊断导出包，以及当前 Windows 账户下 MaaPetit 共享的系统凭据与配置加密主密钥？删除主密钥后，其他副本及历史备份中的加密字段可能无法恢复。选择“否”保留用户数据和凭据（推荐）。"
@@ -343,6 +343,8 @@ loop:
   System::Call '*$1(i, i, i, p, i, i, i, i, i, &w260.r2)'
   StrCmp $2 "mymaa.exe" found
   StrCmp $2 "mymaad.exe" found
+  StrCmp $2 "MaaPetit.exe" found
+  StrCmp $2 "maapetitd.exe" found
   StrCmp $INSTDIR "" next
   StrCmp $2 "python.exe" inspect_python
   StrCmp $2 "pythonw.exe" inspect_python
@@ -539,6 +541,20 @@ Function RestoreManagedEntry
   Pop $0
 FunctionEnd
 
+; Only move regular files from a previous installation, never a same-named directory.
+!macro LegacyExecutable action base name
+  ${If} ${FileExists} "${base}\${name}"
+  ${AndIfNot} ${FileExists} "${base}\${name}\*.*"
+    Push "${name}"
+    Call ${action}
+  ${EndIf}
+!macroend
+
+!macro LegacyExecutables action base
+  !insertmacro LegacyExecutable ${action} "${base}" "MaaPetit.exe"
+  !insertmacro LegacyExecutable ${action} "${base}" "maapetitd.exe"
+!macroend
+
 ; Idempotent rollback: invoked from SEC_CORE error path and .onInstFailed (e.g. mid-stream WriteFile/cancel abort).
 Function RollbackUpgradeStash
   ${If} $UpgradeStashDir != ""
@@ -547,6 +563,7 @@ Function RollbackUpgradeStash
     SetOutPath "$TEMP"
     ClearErrors
     !include "${RESTORE_MANAGED_ENTRIES}"
+    !insertmacro LegacyExecutables RestoreManagedEntry "$UpgradeStashDir"
     ClearErrors
     RMDir "$UpgradeStashDir"
     ${If} ${Errors}
@@ -618,6 +635,9 @@ Section "$(Core)" SEC_CORE
     Goto upgrade_rollback_abort
   ${EndIf}
   ${If} $UpgradeStashDir != ""
+    ${If} ${FileExists} "$INSTDIR\interface.json"
+      !insertmacro LegacyExecutables StashManagedEntry "$INSTDIR"
+    ${EndIf}
     !include "${STASH_MANAGED_ENTRIES}"
     ${If} $UpgradeStashError != 0
       Goto upgrade_rollback_abort

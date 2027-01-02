@@ -808,18 +808,20 @@ class InstallerPackagingTests(unittest.TestCase):
 
             # 0. Fresh install into a new non-empty directory skips stashing and preserves unrelated files.
             target_fresh = root / "install-fresh"
-            write_tree(target_fresh, {"unrelated_note.txt": b"keep-fresh"})
+            write_tree(target_fresh, {"unrelated_note.txt": b"keep-fresh", "MaaPetit.exe": b"unrelated"})
             res = subprocess.run(f'"{v2_ok}" /S /D={target_fresh}', cwd=root, timeout=30)
             self.assertEqual(res.returncode, 0)
             self.assertEqual((target_fresh / "mymaa.exe").read_bytes(), b"MZ-v2")
             self.assertEqual((target_fresh / "tasks/main.json").read_bytes(), b'{"v":2}')
             self.assertEqual((target_fresh / "unrelated_note.txt").read_bytes(), b"keep-fresh")
+            self.assertEqual((target_fresh / "MaaPetit.exe").read_bytes(), b"unrelated")
             self.assertEqual(list(target_fresh.glob(".maapetit-upgrade-old*")), [])
 
             # 1. Successful v1 -> v2 upgrade cleans stale files & leftover stash while preserving all user data.
             target_ok = root / "install-ok"
             v1_files = {
-                "mymaa.exe": b"MZ-v1",
+                "MaaPetit.exe": b"MZ-v1",
+                "maapetitd.exe": b"MZ-v1-daemon",
                 "interface.json": b'{"version":"0.2.6-beta.8"}',
                 "python/keep.py": b"v1",
                 "python/stale_deleted.py": b"must-be-removed",
@@ -834,6 +836,8 @@ class InstallerPackagingTests(unittest.TestCase):
             res = subprocess.run(f'"{v2_ok}" /S /D={target_ok}', cwd=root, timeout=30)
             self.assertEqual(res.returncode, 0)
             self.assertFalse((target_ok / "python/stale_deleted.py").exists())
+            self.assertFalse((target_ok / "MaaPetit.exe").exists())
+            self.assertFalse((target_ok / "maapetitd.exe").exists())
             self.assertFalse((target_ok / "resource/old.png").exists())
             self.assertEqual((target_ok / "mymaa.exe").read_bytes(), b"MZ-v2")
             self.assertEqual((target_ok / "python/keep.py").read_bytes(), b"v2")
@@ -847,6 +851,8 @@ class InstallerPackagingTests(unittest.TestCase):
             target_fail = root / "install-fail"
             write_tree(target_fail, {
                 "mymaa.exe": b"MZ-v1",
+                "MaaPetit.exe": b"MZ-legacy",
+                "maapetitd.exe": b"MZ-legacy-daemon",
                 "interface.json": b'{"version":"0.2.6-beta.8"}',
                 "python/keep.py": b"v1",
                 "tasks/main.json": b'{"v":1}',
@@ -855,6 +861,8 @@ class InstallerPackagingTests(unittest.TestCase):
             res = subprocess.run(f'"{v2_fail}" /S /D={target_fail}', cwd=root, timeout=30)
             self.assertNotEqual(res.returncode, 0)
             self.assertEqual((target_fail / "mymaa.exe").read_bytes(), b"MZ-v1")
+            self.assertEqual((target_fail / "MaaPetit.exe").read_bytes(), b"MZ-legacy")
+            self.assertEqual((target_fail / "maapetitd.exe").read_bytes(), b"MZ-legacy-daemon")
             self.assertEqual((target_fail / "python/keep.py").read_bytes(), b"v1")
             self.assertEqual((target_fail / "tasks/main.json").read_bytes(), b'{"v":1}')
             self.assertFalse((target_fail / "resource").exists(), "Partial new managed dir must be removed on rollback")

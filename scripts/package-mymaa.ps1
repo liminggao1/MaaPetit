@@ -1,6 +1,6 @@
 param(
     [ValidateSet('Auto', 'Required', 'Skip')]
-    [string]$InstallerMode = 'Auto'
+    [string]$InstallerMode = 'Required'
 )
 
 $ErrorActionPreference = 'Stop'

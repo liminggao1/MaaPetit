@@ -839,15 +839,18 @@ def package(executable: Path, *, client_cache: Path | None = None, save_cache: P
         out = ROOT / "artifacts"
         prefix = "mymaa-signed" if local_mymaa else "MaaPetit"
         binary_zip = out / f"{prefix}-v{version}-win-x86_64.zip"
-        write_zip(binary_zip, release_files, stage)
-        print(f"Release package: {binary_zip}", flush=True)
+        if not local_mymaa or compiler is None:
+            write_zip(binary_zip, release_files, stage)
+            print(f"Release package: {binary_zip}", flush=True)
         installer_exe = out / f"{prefix}-v{version}-win-x86_64-setup.exe"
         if compiler is not None:
             build_installer(stage, version, installer_exe, makensis_path=compiler)
+            print(f"Installer: {installer_exe}", flush=True)
         else:
             print("Installer skipped (--installer skip or NSIS unavailable).", flush=True)
             # Do not accidentally upload a stale installer from a prior package run.
-            installer_exe.unlink(missing_ok=True)
+            if not local_mymaa:
+                installer_exe.unlink(missing_ok=True)
         if local_mymaa:
             return
         source_zip = out / f"{prefix}-v{version}-source.zip"
